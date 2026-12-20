@@ -87,10 +87,10 @@ export async function saveBillingSettings(settings: BillingSettings) {
 }
 
 export async function listBillBookings() {
-  const { rows } = await accounts().query<Pick<DraftBooking, "id" | "booking_number" | "guest_name" | "check_out" | "payment_status"> & {
+  const { rows } = await accounts().query<Pick<DraftBooking, "id" | "booking_number" | "guest_name" | "check_out" | "status" | "payment_status"> & {
     invoice_number: string | null;
   }>(
-    `SELECT b.id, b.booking_number, b.guest_name, b.check_out, b.payment_status, i.invoice_number
+    `SELECT b.id, b.booking_number, b.guest_name, b.check_out, b.status, b.payment_status, i.invoice_number
      FROM public.bookings b LEFT JOIN public.pms_final_invoices i ON i.booking_id = b.id
      ORDER BY b.created_at DESC, b.id DESC LIMIT 50`,
   );

@@ -292,6 +292,7 @@ export function DraftBillModal({ bill, closeHref }: { bill: DraftBill | null; cl
       {!bill ? <p role="alert">Draft bill could not be loaded. Reopen it to retry.</p> : (
         <section className={styles.page} aria-label={bill.invoice ? "Final invoice" : "Draft bill"}>
           <p className={styles.billReference}>{bill.booking.booking_number} · {bill.booking.guest_name}</p>
+          {bill.booking.status === "CANCELLED" && <p>Booking status: <span className={styles.cancelled}>Cancelled</span></p>}
           {bill.invoice && bill.settings && (
             <div className={styles.recipient}>
               <h3>{bill.settings.legal_name}</h3>

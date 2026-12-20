@@ -22,13 +22,16 @@ export default async function BillingPage({ searchParams }: {
           {data[0].length === 0 ? <p className="panel empty-state">No bookings available.</p> : (
             <div className={styles.scroll} tabIndex={0} role="region" aria-label="Recent booking bills">
               <table className={styles.table}>
-                <thead><tr><th scope="col">Booking</th><th scope="col">Guest</th><th scope="col">Check-out</th><th scope="col">Payment</th><th scope="col">Bill</th></tr></thead>
+                <thead><tr><th scope="col">Booking</th><th scope="col">Guest</th><th scope="col">Check-out</th><th scope="col">Booking status</th><th scope="col">Payment</th><th scope="col">Bill</th></tr></thead>
                 <tbody>
                   {data[0].map((booking) => (
                     <tr key={booking.id}>
                       <td>{booking.booking_number}</td>
                       <td>{booking.guest_name}</td>
                       <td>{booking.check_out}</td>
+                      <td>{booking.status === "CANCELLED" ? <span className={styles.cancelled}>Cancelled</span>
+                        : booking.status === "CONFIRMED" ? "Confirmed"
+                        : booking.status === "COMPLETED" ? "Completed" : booking.status ?? "Unknown"}</td>
                       <td>{booking.payment_status === "PAID" ? "Paid" : "Pending"}</td>
                       <td><Link className={styles.link} href={"/billing?bill=" + encodeURIComponent(booking.id)} scroll={false} prefetch={false}>
                         {booking.invoice_number ?? "View Bill"}
