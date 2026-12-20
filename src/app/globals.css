@@ -57,7 +57,7 @@
   .sidebar[data-collapsed="true"] { width: 76px; padding-inline: 12px; }
   .sidebar[data-collapsed="true"] .sidebar-heading { justify-content: center; }
   .sidebar[data-collapsed="true"] .brand,
-  .sidebar[data-collapsed="true"] nav a span { display: none; }
+  .sidebar[data-collapsed="true"] nav a > span:not(.link-pending) { display: none; }
   .sidebar[data-collapsed="true"] nav a { justify-content: center; padding-inline: 0; }
 }
 
@@ -158,6 +158,35 @@ p { color: #525252; margin-top: 6px; font-size: .9rem; }
 .empty-state { text-align: center; padding-block: 48px; }
 
 :focus-visible { outline: 2px solid var(--pms-blue); outline-offset: 3px; }
+
+.link-pending {
+  flex: 0 0 12px;
+  width: 12px;
+  height: 12px;
+  margin-inline-start: auto;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.link-pending[data-pending] { animation: link-pending-spin .7s linear 150ms infinite; }
+@keyframes link-pending-spin { from { opacity: .65; } to { opacity: .65; transform: rotate(360deg); } }
+
+@media (min-width: 769px) {
+  .sidebar[data-collapsed="true"] nav a { position: relative; }
+  .sidebar[data-collapsed="true"] nav a > .link-pending {
+    position: absolute;
+    inset-block-start: 5px;
+    inset-inline-end: 5px;
+    width: 8px;
+    height: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link-pending[data-pending] { animation: none; opacity: .65; }
+}
 
 .mobile-drawer {
   position: fixed;

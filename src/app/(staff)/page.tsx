@@ -1,4 +1,5 @@
 import { BookingSavedToast } from "@/components/action-toast";
+import { LinkPending } from "@/components/link-pending";
 import Link from "next/link";
 import { ArrowDownLeft, ArrowUpRight, BedDouble, CalendarDays, DoorOpen } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
@@ -111,8 +112,9 @@ export default async function FrontDesk({ searchParams }: {
   const saved = savedWalkInReference(params.saved);
   const bookingId = !showNew && typeof params.bill === "string" && /^[a-zA-Z0-9_-]{1,160}$/.test(params.bill) ? params.bill : "";
   const detailId = !showNew && !bookingId && typeof params.booking === "string" && /^[a-zA-Z0-9_-]{1,160}$/.test(params.booking) ? params.booking : "";
+  const inventoryDays = view === null ? 7 : view === "availability" ? 1 : 0;
   const [desk, bill, booking, kyc] = await Promise.all([
-    getFrontDesk().catch((error: unknown) => {
+    getFrontDesk({ inventoryDays }).catch((error: unknown) => {
       console.error("Could not load Front Desk", error);
       return null;
     }),
@@ -152,7 +154,7 @@ export default async function FrontDesk({ searchParams }: {
           </time>
         </div>
         <div className={styles.actions}>
-          <ReservationsRefresh />
+          <ReservationsRefresh autoRefresh={!showNew && !detailId && !bookingId} />
           {view ? <Link className="button" href="/">Back to Front Desk</Link> : (
             <>
               <Link className="button" href="/?new=1" scroll={false} prefetch={false}>+ New walk-in</Link>
@@ -172,6 +174,7 @@ export default async function FrontDesk({ searchParams }: {
               <Link className={styles.metric} key={href} href={href}>
                 <span className={styles.icon}><Icon size={20} aria-hidden="true" /></span>
                 <span><strong>{count}</strong><small>{label}</small></span>
+                <LinkPending />
               </Link>
             ))}
           </nav>

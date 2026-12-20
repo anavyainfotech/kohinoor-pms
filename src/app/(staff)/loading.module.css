@@ -1,0 +1,23 @@
+.skeleton { display: grid; gap: 16px; }
+.heading { display: grid; gap: 8px; padding-block: 4px; }
+.line, .shortLine, .card, .row {
+  display: block;
+  border-radius: 6px;
+  background: var(--pms-blue-soft);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+.line { width: min(270px, 75%); height: 22px; }
+.shortLine { width: min(135px, 65%); height: 13px; }
+.cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.card { height: 72px; border: 1px solid var(--pms-blue-border); }
+.panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.panel { display: grid; gap: 12px; border: 1px solid #e7e5e4; border-radius: 12px; padding: 18px; }
+.row { height: 32px; }
+.calendar { display: grid; grid-template-columns: repeat(8, minmax(72px, 1fr)); overflow: hidden; border: 1px solid #e7e5e4; border-radius: 12px; }
+.calendarColumn { display: grid; gap: 12px; padding: 12px 8px; }
+.calendarColumn + .calendarColumn { border-inline-start: 1px solid #e7e5e4; }
+
+@keyframes pulse { 50% { opacity: .55; } }
+@media (max-width: 1150px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 790px) { .panels { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .line, .shortLine, .card, .row { animation: none; } }

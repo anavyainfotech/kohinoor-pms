@@ -27,7 +27,7 @@ type DeskInventory = {
 
 export type DeskOccupancy = { day: string; booked: number; available: number; blocked: number; held: number };
 
-export async function getFrontDesk() {
+export async function getFrontDesk({ inventoryDays = 7 }: { inventoryDays?: number } = {}) {
   const { rows: [snapshot] } = await accounts().query<{
     day: string;
     bookings: DeskBooking[];
@@ -38,7 +38,7 @@ export async function getFrontDesk() {
       SELECT to_char(NOW() AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') AS day
     ), week AS (
       SELECT to_char(d.day::date + offsets.value, 'YYYY-MM-DD') AS day
-      FROM hotel_day d CROSS JOIN generate_series(0, 6) AS offsets(value)
+      FROM hotel_day d CROSS JOIN generate_series(0, $1::integer - 1) AS offsets(value)
     ), desk_bookings AS (
       SELECT b.id, b.booking_number, b.guest_name, b.room_title, b.check_in, b.check_out,
              b.rooms_count, b.assigned_room_numbers, b.status, a.arrived_at
@@ -76,7 +76,7 @@ export async function getFrontDesk() {
            COALESCE((SELECT jsonb_agg(i ORDER BY i.day, i.title, i.id) FROM inventory i), '[]') AS inventory,
            ARRAY(SELECT w.day FROM week w ORDER BY w.day) AS days
     FROM hotel_day d
-  `);
+  `, [inventoryDays]);
 
   const { day, bookings, inventory, days } = snapshot;
   const occupancy = new Map(days.map((date): [string, DeskOccupancy] => [
