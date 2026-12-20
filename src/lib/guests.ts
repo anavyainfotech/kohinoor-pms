@@ -29,7 +29,6 @@ export async function listGuests(query = ""): Promise<GuestSummary[]> {
      FROM public.bookings b
      LEFT JOIN public.pms_guest_kyc k ON k.booking_id = b.id
      WHERE b.status IN ('CONFIRMED', 'COMPLETED')
-       AND NOT b.pms_guest_directory_hidden
        AND ($1::text IS NULL OR b.guest_name ILIKE $1 OR b.guest_phone ILIKE $1 OR b.guest_email ILIKE $1)
      GROUP BY COALESCE(NULLIF(TRIM(b.guest_phone), ''), NULLIF(TRIM(b.guest_email), ''), b.guest_name)
      ORDER BY MAX(b.check_in) DESC, MAX(b.guest_name) ASC
