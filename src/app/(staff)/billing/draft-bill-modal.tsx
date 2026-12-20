@@ -1,0 +1,334 @@
+import { randomUUID } from "node:crypto";
+import Image from "next/image";
+import Link from "next/link";
+import type { getDraftBill } from "@/lib/billing";
+import { BookingOverlay } from "../reservations/booking-overlay";
+import { CheckoutButton } from "../reservations/booking-actions-form";
+import { ExtraChargeForm, FinalizeBillForm, RecipientForm, RemoveCharge } from "./forms";
+import { BillPaymentForm } from "./payment-form";
+import { voidBookingPayment } from "./actions";
+import { PrintBill } from "./print-draft-bill";
+import styles from "./billing.module.css";
+import overlayStyles from "../reservations/booking-overlay.module.css";
+
+type DraftBill = NonNullable<Awaited<ReturnType<typeof getDraftBill>>>;
+const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 2 });
+const money = (paise: number | null) => paise === null ? "Pending" : currency.format(paise / 100);
+const invoiceDate = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+const paymentDate = new Intl.DateTimeFormat("en-IN", {
+  dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata",
+});
+
+function BillAmounts({ bill, allowRemove = false, printable = false }: {
+  bill: DraftBill; allowRemove?: boolean; printable?: boolean;
+}) {
+  const combinedTax = printable && !bill.invoice;
+  return (
+    <>
+      <div className={styles.scroll} tabIndex={printable ? undefined : 0} role="region" aria-label="Bill charges">
+        <table className={styles.table}>
+          <thead><tr>
+            <th scope="col">Charge</th><th scope="col">Amount</th>
+            {combinedTax ? <th scope="col">GST</th> : <><th scope="col">CGST</th><th scope="col">SGST</th></>}
+            {allowRemove && <th scope="col">Action</th>}
+          </tr></thead>
+          <tbody>
+            <tr>
+              <td>{bill.booking.room_title || "Room stay"}<small>{bill.booking.check_in} to {bill.booking.check_out} · {bill.booking.nights} nights</small>
+                {!combinedTax && <small>SAC 996311{bill.roomRate !== null && " · GST " + bill.roomRate / 100 + "%"}</small>}
+              </td>
+              <td>{money(bill.roomAmount)}</td>
+              {combinedTax ? <td>{money(bill.roomTax?.total ?? null)}</td> : (
+                <><td>{money(bill.roomTax?.cgst ?? null)}</td><td>{money(bill.roomTax?.sgst ?? null)}</td></>
+              )}
+              {allowRemove && <td>—</td>}
+            </tr>
+            {bill.charges.map((charge) => (
+              <tr key={charge.id}>
+                <td>{charge.description}{!combinedTax && <small>{charge.sac ? "SAC/HSN " + charge.sac : "SAC/HSN pending"}
+                  {charge.rate !== null && " · GST " + charge.rate / 100 + "%"}</small>}</td>
+                <td>{money(charge.amount)}</td>
+                {combinedTax ? <td>{money(charge.tax?.total ?? null)}</td> : (
+                  <><td>{money(charge.tax?.cgst ?? null)}</td><td>{money(charge.tax?.sgst ?? null)}</td></>
+                )}
+                {allowRemove && <td><RemoveCharge bookingId={bill.booking.id} chargeId={charge.id} description={charge.description} /></td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+function BillTotals({ bill, printable = false }: { bill: DraftBill; printable?: boolean }) {
+  return (
+    <dl className={styles.totals}>
+      <div><dt>Subtotal</dt><dd>{money(bill.subtotal)}</dd></div>
+      {(!printable || bill.invoice) && <>
+        <div><dt>CGST</dt><dd>{money(bill.tax?.cgst ?? null)}</dd></div>
+        <div><dt>SGST</dt><dd>{money(bill.tax?.sgst ?? null)}</dd></div>
+      </>}
+      <div><dt>Total GST</dt><dd>{money(bill.tax?.total ?? null)}</dd></div>
+      <div><dt>{bill.invoice ? "Invoice total" : "Draft total"}</dt><dd>{money(bill.total)}</dd></div>
+      <div><dt>Amount received</dt><dd>{money(bill.received)}</dd></div>
+      <div>
+        <dt>{bill.balance !== null && bill.balance < 0 ? "Credit balance" : "Balance due"}</dt>
+        <dd>{money(bill.balance === null ? null : Math.abs(bill.balance))}</dd>
+      </div>
+    </dl>
+  );
+}
+
+function InvoiceRecipient({ recipient }: { recipient: NonNullable<DraftBill["recipient"]> }) {
+  return (
+    <div className={styles.recipient}>
+      <h3>Invoice Recipient</h3>
+      {recipient.company_name && <p>{recipient.company_name}</p>}
+      <p>Guest GST{recipient.gstin && `: ${recipient.gstin}`}</p>
+      {recipient.billing_address && <p>{recipient.billing_address}</p>}
+    </div>
+  );
+}
+
+function PrintableBill({ bill }: { bill: DraftBill }) {
+  const issuedDate = bill.invoice
+    ? invoiceDate.format(new Date(bill.invoice.issuedAt))
+    : invoiceDate.format(new Date());
+  const recipientName = bill.recipient?.company_name || bill.booking.guest_name;
+  const hotelName = bill.settings?.legal_name || "Hotel Kohinoor, Bhabhua";
+  const nights = bill.booking.nights || 1;
+  const roomUnitPrice = Math.round(bill.roomAmount / nights);
+  const received = money(bill.received);
+  const paymentSummary = bill.balance !== null && bill.balance > 0
+    ? `Received ${received} · Balance due ${money(bill.balance)}`
+    : `${bill.paymentStatus === "PAID" ? "Paid" : "Pending"} · ${received} received`;
+
+  return (
+    <article className={styles.printBill} aria-label={bill.invoice ? "Printable invoice" : "Printable draft bill"}>
+      <Image
+        src="/kohinoor-logo-gold-cuts.png"
+        alt=""
+        width={1024}
+        height={682}
+        unoptimized
+        loading="eager"
+        className={styles.printWatermark}
+      />
+      <header className={styles.printHeader}>
+        <div className={styles.printBrand}>
+          <Image
+            src="/kohinoor-logo-gold-cuts.png"
+            alt=""
+            width={1024}
+            height={682}
+            unoptimized
+            loading="eager"
+            className={styles.printHeaderLogo}
+          />
+          <p className={styles.printHotelName}>{hotelName}</p>
+        </div>
+        <p className={styles.printHotelSubtitle}>(HOTEL KOHINOOR)</p>
+        <p className={styles.printTagline} lang="hi">बेहतर सेवा, बेहतर आराम</p>
+        <div>
+          {bill.settings?.gstin && <p className={styles.printMetaText}>GSTIN: {bill.settings.gstin}</p>}
+          <p className={styles.printMetaText}>Reg No.: BBH-HLT2</p>
+          {bill.settings?.billing_address && <p className={styles.printMetaText}>{bill.settings.billing_address}</p>}
+          <p className={styles.printMetaText}>Phone No.: 06189223608 | Mob No.: 9546490781</p>
+        </div>
+        <div className={styles.printMetaRight}>
+          <h1 className={styles.printTitle}>{bill.invoice ? "INVOICE" : "DRAFT BILL"}</h1>
+          {bill.invoice && <p className={styles.printMetaText}>Invoice No. {bill.invoice.number}</p>}
+        </div>
+      </header>
+
+      <section className={styles.printMeta}>
+        <div>
+          <p className={styles.printLabel}>INVOICE TO:</p>
+          <p className={styles.printRecipientName}>{recipientName}</p>
+          <p className={styles.printMetaText}>Guest GST{bill.recipient?.gstin && `: ${bill.recipient.gstin}`}</p>
+          {bill.recipient?.billing_address && <p className={styles.printMetaText}>{bill.recipient.billing_address}</p>}
+        </div>
+        <div className={styles.printMetaRight}>
+          <p className={styles.printLabel}>INVOICE DATE:</p>
+          <p className={styles.printMetaText}>{issuedDate}</p>
+          <p className={styles.printMetaText}>Booking #{bill.booking.booking_number}</p>
+          <p className={styles.printMetaText}>Check-in: {invoiceDate.format(new Date(bill.booking.check_in))}, 12:00 PM IST</p>
+          <p className={styles.printMetaText}>Check-out: {invoiceDate.format(new Date(bill.booking.check_out))}, 11:00 AM IST</p>
+        </div>
+      </section>
+
+      <div className={styles.printBody}>
+        <table className={styles.printTable}>
+          <thead>
+            <tr>
+              <th scope="col">ITEM</th>
+              <th scope="col" className={styles.printNum}>QTY</th>
+              <th scope="col" className={styles.printNum}>UNIT PRICE</th>
+              <th scope="col" className={styles.printNum}>TOTAL</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                {bill.booking.room_title || "Room stay"}
+              </td>
+              <td className={styles.printNum}>{nights}</td>
+              <td className={styles.printNum}>{money(roomUnitPrice)}</td>
+              <td className={styles.printNum}>{money(bill.roomAmount)}</td>
+            </tr>
+            {bill.charges.map((charge) => (
+              <tr key={charge.id}>
+                <td>{charge.description}</td>
+                <td className={styles.printNum}>1</td>
+                <td className={styles.printNum}>{money(charge.amount)}</td>
+                <td className={styles.printNum}>{money(charge.amount)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <div className={styles.printTotalsWrap}>
+          <div className={styles.printTotals}>
+            <div className={styles.printTotalRow}>
+              <span className={styles.printTotalLabel}>SUBTOTAL</span>
+              <span>{money(bill.subtotal)}</span>
+            </div>
+            <div className={styles.printTotalRow}>
+              <span>CGST</span>
+              <span>{money(bill.tax?.cgst ?? null)}</span>
+            </div>
+            <div className={styles.printTotalRow}>
+              <span>SGST</span>
+              <span>{money(bill.tax?.sgst ?? null)}</span>
+            </div>
+            <div className={`${styles.printTotalRow} ${styles.printGrandTotal}`}>
+              <span>Total</span>
+              <span>{money(bill.total)}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className={styles.printBottom}>
+        <footer className={styles.printFooter}>
+          <div>
+            <p className={styles.printFooterTitle}>Payment Information</p>
+            <p className={styles.printMetaText}>{paymentSummary}</p>
+            <p className={styles.printMetaText}>Place of supply: Bihar (10)</p>
+            <p className={styles.printGuestSignature}>Guest Signature</p>
+          </div>
+          <div className={styles.printMetaRight}>
+            <p className={styles.printForLabel}>For</p>
+            <p className={styles.printFooterTitle}>Kohinoor and sons pvt ltd</p>
+          </div>
+        </footer>
+
+        <p className={styles.printThankYou}>Thank You! Visit Again</p>
+      </div>
+    </article>
+  );
+}
+
+function BillPaymentHistory({ bill }: { bill: DraftBill }) {
+  if (!bill.openingAmount && !bill.payments.length) return null;
+  return (
+    <section className={styles.billSection} aria-labelledby="bill-history">
+      <h3 id="bill-history">Payment history</h3>
+      <div className={styles.scroll} tabIndex={0} role="region" aria-label="Payment history">
+        <table className={styles.table}>
+          <thead><tr><th scope="col">Payment</th><th scope="col">Reference</th><th scope="col">Amount</th></tr></thead>
+          <tbody>
+            {bill.openingAmount > 0 && <tr><td>Previously recorded</td><td>—</td><td>{money(bill.openingAmount)}</td></tr>}
+            {bill.payments.map((payment) => (
+              <tr key={payment.id}>
+                <td>{payment.opening ? "Previously recorded" : payment.mode === "UPI" ? "UPI" : payment.mode === "CARD" ? "Card" : "Cash"}
+                  {payment.recordedAt && <small>{paymentDate.format(new Date(payment.recordedAt))}</small>}
+                </td>
+                <td>{payment.reference ?? "—"}</td>
+                <td>
+                  {money(payment.amount)}
+                  {!payment.opening && (
+                    <form action={async () => { "use server"; await voidBookingPayment(bill.booking.id, payment.id); }} style={{ display: "inline", marginLeft: 8 }}>
+                      <button type="submit" style={{ background: "none", border: "none", padding: 0, font: "inherit", fontSize: ".75rem", color: "#991b1b", textDecoration: "underline", cursor: "pointer" }}>
+                        Refund
+                      </button>
+                    </form>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+export function DraftBillModal({ bill, closeHref }: { bill: DraftBill | null; closeHref: string }) {
+  const canIssuePastInvoice = bill?.editable && bill.booking.status === "COMPLETED";
+  return (
+    <BookingOverlay title={bill?.invoice ? "Invoice " + bill.invoice.number : "Draft bill"} closeHref={closeHref}
+      className={overlayStyles.workflowModal}
+      actions={bill && <PrintBill label={bill.invoice ? "Print Invoice" : "Print Draft Bill"}><PrintableBill bill={bill} /></PrintBill>}
+      footer={bill && (canIssuePastInvoice || bill.canCheckOut) && (
+        <div className={styles.billFooter}>
+          {canIssuePastInvoice && (
+            <div className={styles.billFinalize}>
+              {bill.finalizeError && <p className={styles.notice}>{bill.finalizeError}</p>}
+              <FinalizeBillForm bookingId={bill.booking.id} revision={bill.revision} blocked={Boolean(bill.finalizeError) || bill.checkoutBalance > 0} />
+            </div>
+          )}
+          {bill.canCheckOut && (
+            <div className={styles.billCheckout}>
+              {bill.checkoutBalance > 0 && <p>Collect {money(bill.checkoutBalance)} before checkout.</p>}
+              {bill.finalizeError && <p className={styles.notice}>{bill.finalizeError}</p>}
+              <CheckoutButton bookingId={bill.booking.id} disabled={bill.checkoutBalance > 0 || Boolean(bill.finalizeError)} />
+            </div>
+          )}
+        </div>
+      )}>
+      {!bill ? <p role="alert">Draft bill could not be loaded. Reopen it to retry.</p> : (
+        <section className={styles.page} aria-label={bill.invoice ? "Final invoice" : "Draft bill"}>
+          <p className={styles.billReference}>{bill.booking.booking_number} · {bill.booking.guest_name}</p>
+          {bill.invoice && bill.settings && (
+            <div className={styles.recipient}>
+              <h3>{bill.settings.legal_name}</h3>
+              <p>{bill.settings.billing_address} · GSTIN {bill.settings.gstin}</p>
+              <p>Issued {invoiceDate.format(new Date(bill.invoice.issuedAt))} · Place of supply Bihar (10)</p>
+            </div>
+          )}
+          {!bill.settings && (
+            <p className={styles.notice}>GST pending. Add approved rates in <Link className={styles.link} href="/settings#billing-settings">Billing Settings</Link>.</p>
+          )}
+          {!bill.editable && !bill.invoice && <p className={styles.notice}>This booking is closed for draft changes.</p>}
+          <div className={styles.billColumns}>
+            <section className={`${styles.billSection} ${styles.billSummary}`} aria-labelledby="bill-summary">
+              <h3 id="bill-summary">Bill summary</h3>
+              <BillTotals bill={bill} />
+              <p>Booking payment status: {bill.paymentStatus === "PAID" ? "Paid" : "Pending"}</p>
+              {bill.paymentLimit > 0 && (
+                <BillPaymentForm key={bill.received} bookingId={bill.booking.id} paymentId={randomUUID()}
+                  maximum={bill.paymentLimit} suggested={bill.verifyUpi ? bill.settlementTarget - bill.received : bill.paymentLimit}
+                  verifyUpi={bill.verifyUpi} />
+              )}
+            </section>
+            <div className={styles.billSection}>
+              <section className={styles.billSection} aria-labelledby="bill-charges">
+                <h3 id="bill-charges">Charges</h3>
+                <BillAmounts bill={bill} allowRemove={bill.editable} />
+                {bill.editable ? (
+                  <div className={styles.formsGrid}>
+                    <ExtraChargeForm bookingId={bill.booking.id} firstChargeId={randomUUID()} />
+                    <RecipientForm bookingId={bill.booking.id} recipient={bill.recipient} />
+                  </div>
+                ) : bill.recipient && <InvoiceRecipient recipient={bill.recipient} />}
+              </section>
+              <BillPaymentHistory bill={bill} />
+            </div>
+          </div>
+        </section>
+      )}
+    </BookingOverlay>
+  );
+}

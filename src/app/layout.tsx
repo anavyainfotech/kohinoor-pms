@@ -1,5 +1,8 @@
-﻿import type { Metadata } from "next";
-import Link from "next/link";
+import type { Metadata } from "next";
+import "@fontsource/poppins/latin-400.css";
+import "@fontsource/poppins/latin-500.css";
+import "@fontsource/poppins/latin-600.css";
+import "@fontsource/poppins/latin-700.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -11,18 +14,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>
-        <header className="site-header">
-          <div className="header-content">
-            <Link className="brand" href="/">Hotel Kohinoor <span>PMS</span></Link>
-            <nav aria-label="Staff workspace">
-              <Link href="/">Front desk</Link>
-              <Link href="/reservations">Reservations</Link>
-            </nav>
-          </div>
-        </header>
-        <main>{children}</main>
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

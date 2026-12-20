@@ -1,0 +1,54 @@
+.workspace { display: grid; gap: 26px; }
+.section { scroll-margin-top: 20px; }
+.roomList {
+  container-type: inline-size;
+  margin-top: 14px;
+  border: 1px solid #e7e5e4;
+  border-radius: 10px;
+}
+
+.roomList:empty { display: none; }
+.roomRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  padding: 16px;
+}
+.roomRow + .roomRow { border-top: 1px solid #e7e5e4; }
+.roomDetails h3 { font-weight: 600; font-size: .95rem; overflow-wrap: anywhere; }
+
+@container (min-width: 720px) {
+  .roomRow { grid-template-columns: minmax(220px, 1fr) minmax(0, 1.8fr); align-items: center; }
+
+  .roomRow .roomForm {
+    grid-template-columns: minmax(160px, 1fr) minmax(90px, auto) auto;
+    align-items: end;
+  }
+
+  .roomForm .checkbox { min-height: 42px; }
+  .roomForm > button { min-height: 42px; }
+}
+
+.roomForm { display: grid; gap: 10px; min-width: 0; }
+.rowFeedback { grid-column: 1 / -1; }
+.rowFeedback:empty { display: none; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.workspace label { display: grid; gap: 5px; font-size: .8rem; font-weight: 500; }
+.workspace input:not([type="checkbox"], [type="hidden"]), .workspace select {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  border: 1px solid #d6d3d1;
+  border-radius: 7px;
+  padding: 8px;
+  background: #fff;
+  font-size: 1rem;
+}
+
+.workspace .checkbox { display: flex; align-items: center; gap: 8px; }
+.checkbox input { accent-color: var(--pms-blue); }
+.workspace button { justify-self: start; cursor: pointer; }
+.workspace button:disabled { opacity: .65; cursor: wait; }
+
+.workspace .error { color: #991b1b; }

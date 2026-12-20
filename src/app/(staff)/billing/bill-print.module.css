@@ -1,0 +1,22 @@
+﻿.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 5px 12px;
+  border: 1px solid #d6d3d1;
+  border-radius: 9999px;
+  font-size: .8rem;
+  cursor: pointer;
+}
+.button:hover { background: #f5f5f4; }
+.button:disabled { opacity: .6; cursor: default; }
+.printRoot { display: none; }
+
+@media print {
+  @page { margin: 16mm; }
+  :global(body):has(> .printRoot) { overflow: visible !important; }
+  :global(body):has(> .printRoot) > :not(.printRoot),
+  :global(body):has(> .printRoot) dialog { display: none !important; }
+  :global(body) > .printRoot { display: block; color: #171717; background: white; }
+}

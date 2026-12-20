@@ -1,0 +1,157 @@
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding-inline: var(--workspace-gutter);
+  background: var(--workspace-chrome);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  font-weight: 600;
+}
+
+.menu { position: relative; flex: none; }
+
+.button {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  list-style: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.button::marker { content: ""; }
+.button::-webkit-details-marker { display: none; }
+.button:hover, .menu[open] .button { background: var(--pms-blue-soft); }
+.button.avatar { border-radius: 50%; background: var(--pms-blue); color: white; font-size: .78rem; font-weight: 600; }
+.button.avatar:hover, .menu[open] .button.avatar { background: var(--pms-blue-hover); color: #fff; }
+
+.popover {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(220px, calc(100vw - 100px));
+  padding: 14px;
+  border: 1px solid #e5e5e5;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.popover h2 { font-size: .9rem; }
+.popover p { font-size: .8rem; }
+
+.mobileMenu { display: none; }
+
+@media (max-width: 768px) {
+  .bar {
+    gap: 4px;
+    min-height: 60px;
+    padding: 6px var(--workspace-gutter);
+  }
+
+  .mobileMenu {
+    display: grid;
+    flex: 0 0 44px;
+    height: 44px;
+    place-items: center;
+    border-radius: 8px;
+  }
+
+  .mobileMenu:hover { background: var(--pms-blue-soft); }
+  .title { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+  .button { width: 44px; height: 44px; }
+  .popover { width: min(220px, calc(100vw - 88px)); }
+}
+
+.popover.profilePopover {
+  width: min(280px, calc(100vw - 32px));
+  padding: 0;
+  box-shadow: 0 8px 20px #0001;
+}
+.profileIdentity { padding: 13px 14px 11px; border-bottom: 1px solid #e7e5e4; }
+.profileIdentity h2 { margin-bottom: 2px; font-weight: 600; overflow-wrap: anywhere; }
+.profileIdentity p { color: #57534e; overflow-wrap: anywhere; }
+.profileIdentity small { display: block; margin-top: 7px; color: #44403c; font-size: .72rem; font-weight: 500; }
+
+.profileActions { display: grid; gap: 2px; padding: 5px; }
+.profileActions a, .profileActions button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  text-align: left;
+  font-size: .8rem;
+}
+.profileActions :is(a, button):hover { background: var(--pms-blue-soft); }
+.profileActions :is(a, button):focus-visible { outline: 2px solid #44403c; outline-offset: -2px; }
+.profileSignOut { color: #991b1b; cursor: pointer; }
+.profileSignOut:disabled { opacity: .55; cursor: wait; }
+
+.unreadBadge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 17px;
+  padding: 1px 4px;
+  border-radius: 999px;
+  background: #b91c1c;
+  color: #fff;
+  text-align: center;
+  font-size: .64rem;
+  line-height: 15px;
+}
+.popover.notifications {
+  width: min(330px, calc(100vw - 70px));
+  box-shadow: 0 8px 20px #0001;
+}
+.notificationsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.notifications button {
+  color: #44403c;
+  font-size: .75rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.notifications button:disabled { opacity: .55; }
+.notificationsList {
+  display: grid;
+  gap: 3px;
+  max-height: min(420px, 60vh);
+  overflow-y: auto;
+}
+.notificationsList a {
+  display: grid;
+  gap: 2px;
+  padding: 8px;
+  border-radius: 6px;
+  border-left: 3px solid transparent;
+  font-size: .8rem;
+}
+.notificationsList a:hover { background: var(--pms-blue-soft); }
+.notificationsList small { color: #57534e; }
+.notificationsList a.unreadNotification {
+  border-left-color: #b91c1c;
+  background: #fafaf9;
+}

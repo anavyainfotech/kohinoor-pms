@@ -1,0 +1,33 @@
+.root {
+  position: fixed;
+  inset: 16px 0 auto;
+  z-index: 1000;
+  width: max-content;
+  max-width: min(90vw, 460px);
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+.success, .error {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 14px;
+  border: 1px solid #bbdcc8;
+  border-radius: 9px;
+  background: #f0fdf4;
+  color: #14532d;
+  box-shadow: 0 6px 22px #0002;
+  font: 500 .85rem/1.4 "Poppins", sans-serif;
+}
+
+.error {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+
+.root svg { flex: none; }

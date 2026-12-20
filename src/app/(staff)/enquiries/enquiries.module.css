@@ -1,0 +1,44 @@
+.page { display: grid; gap: 16px; width: 100%; }
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.metric {
+  display: grid; gap: 4px; padding: 14px;
+  border: 1px solid #e7e5e4; border-radius: 10px; background: #fff;
+}
+.metric small { color: #57534e; font-size: .75rem; }
+.metric strong { font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.textButton {
+  background: none; border: none; padding: 0; margin: 0;
+  font: inherit; font-size: .82rem; color: #44403c; text-decoration: underline;
+  text-underline-offset: 3px; cursor: pointer; justify-self: start; width: fit-content;
+}
+.form { display: grid; gap: 10px; padding: 14px; border: 1px solid #e7e5e4; border-radius: 10px; max-width: 760px; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.fields label { display: grid; gap: 4px; font-size: .8rem; }
+.fields input, .fields textarea { width: 100%; min-height: 34px; padding: 4px 8px; border: 1px solid #d6d3d1; border-radius: 7px; font-size: .82rem; }
+.fullWidth { grid-column: 1 / -1; }
+.formActions { display: flex; align-items: center; gap: 12px; }
+.button { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 5px 14px; border-radius: 9999px; font-size: .8rem; }
+
+.scroll { overflow-x: auto; border: 1px solid #e7e5e4; border-radius: 10px; }
+.table { width: 100%; min-width: 600px; text-align: left; font-size: .82rem; }
+.table th, .table td { padding: 9px 12px; vertical-align: middle; }
+.table th { font-weight: 600; background: #f5f5f4; }
+.table td { border-top: 1px solid #e7e5e4; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.actionBtn {
+  padding: 4px 10px; border: 1px solid #d6d3d1; border-radius: 9999px;
+  background: #fff; color: var(--pms-ink); font-size: .74rem; cursor: pointer;
+}
+.actionBtn:hover { background: #f5f5f4; }
+.actionBtnActive {
+  padding: 4px 10px; border: 1px solid var(--pms-ink); border-radius: 9999px;
+  background: var(--pms-blue); color: #fff; font-size: .74rem; cursor: default;
+}
+.empty { margin: 0; padding: 14px; border: 1px solid #e7e5e4; border-radius: 10px; font-size: .82rem; color: #57534e; }
+
+@media (max-width: 720px) {
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fields { grid-template-columns: minmax(0, 1fr); }
+}

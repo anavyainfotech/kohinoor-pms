@@ -1,0 +1,45 @@
+.workspace { min-width: 0; }
+
+.blockForm {
+  min-width: 0;
+  border: 1px solid #e7e5e4;
+  border-radius: 10px;
+  padding: 16px;
+}
+
+.workspace label, .dropdownField { display: grid; gap: 5px; font-size: .8rem; font-weight: 500; }
+.workspace input:not([type="checkbox"], [type="hidden"]) {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  border: 1px solid #d6d3d1;
+  border-radius: 7px;
+  padding: 8px;
+  background: #fff;
+  font-size: 1rem;
+}
+
+.workspace button { justify-self: start; cursor: pointer; }
+.workspace button:disabled { opacity: .65; cursor: wait; }
+
+.blockForm {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  gap: 12px;
+  margin-top: 14px;
+  margin-bottom: 12px;
+}
+.blockActions { grid-column: 1 / -1; }
+.blockList { display: grid; gap: 8px; }
+.blockList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 1px solid #e7e5e4;
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+.remove { font-size: .8rem; text-decoration: underline; padding-block: 8px; }
+.workspace .error { color: #991b1b; }
