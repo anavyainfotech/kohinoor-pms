@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import { accounts } from "./accounts";
+import { autoCleanDueSql } from "./housekeeping";
 import { physicalRoomNumbers } from "./room-settings";
 
 type WalkIn = {
@@ -44,7 +45,7 @@ export async function availableRoomNumbers(
      ) AS outages,
      ARRAY(
        SELECT room_number FROM public.pms_housekeeping_status
-       WHERE $5::boolean AND room_id = $1 AND status <> 'CLEAN'
+       WHERE $5::boolean AND room_id = $1 AND status <> 'CLEAN' AND NOT ${autoCleanDueSql}
      ) AS unclean,
      COALESCE((
        SELECT SUM(rooms_count) FROM public.booking_holds

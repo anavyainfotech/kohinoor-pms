@@ -1,5 +1,6 @@
 import { requireAdmin } from "@/lib/auth";
 import { listHousekeepingRooms, type HousekeepingStatus } from "@/lib/housekeeping";
+import { ReservationsRefresh } from "../reservations/reservations-refresh";
 import { HousekeepingStatusForm } from "./status-form";
 import styles from "./housekeeping.module.css";
 
@@ -48,6 +49,7 @@ export default async function HousekeepingPage() {
           <strong>{inspectedCount}</strong>
         </div>
       </div>
+      {rooms.some((room) => room.auto_clean_pending) && <div><ReservationsRefresh /></div>}
 
       {rooms.length === 0 ? (
         <p>No rooms configured.</p>

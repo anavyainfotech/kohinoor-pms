@@ -4,6 +4,8 @@ import { physicalRoomNumbers } from "./room-settings";
 
 export type HousekeepingStatus = "CLEAN" | "DIRTY" | "INSPECTED";
 
+export const autoCleanDueSql = "(status = 'DIRTY' AND COALESCE(auto_clean_at <= statement_timestamp(), false))";
+
 export type HousekeepingRoom = {
   room_id: string;
   room_title: string;
@@ -11,6 +13,7 @@ export type HousekeepingRoom = {
   status: HousekeepingStatus;
   occupied: boolean;
   updated_at: string | null;
+  auto_clean_pending: boolean;
 };
 
 export async function listHousekeepingRooms(): Promise<HousekeepingRoom[]> {
@@ -19,8 +22,12 @@ export async function listHousekeepingRooms(): Promise<HousekeepingRoom[]> {
     db.query<{ id: string; title: string }>(
       `SELECT id, title FROM public.rooms ORDER BY title ASC`,
     ),
-    db.query<{ room_id: string; room_number: string; status: HousekeepingStatus; updated_at: string }>(
-      `SELECT room_id, room_number, status, updated_at::text AS updated_at FROM public.pms_housekeeping_status`,
+    db.query<Pick<HousekeepingRoom, "room_id" | "room_number" | "status" | "updated_at" | "auto_clean_pending">>(
+      `SELECT room_id, room_number,
+              CASE WHEN ${autoCleanDueSql} THEN 'CLEAN' ELSE status END AS status,
+              CASE WHEN ${autoCleanDueSql} THEN auto_clean_at::text ELSE updated_at::text END AS updated_at,
+              (status = 'DIRTY' AND COALESCE(auto_clean_at > statement_timestamp(), false)) AS auto_clean_pending
+       FROM public.pms_housekeeping_status`,
     ),
     db.query<{ room_id: string; room_number: string }>(
       `SELECT b.room_id, rn.room_number
@@ -33,13 +40,7 @@ export async function listHousekeepingRooms(): Promise<HousekeepingRoom[]> {
     ),
   ]);
 
-  const statusMap = new Map<string, { status: HousekeepingStatus; updated_at: string }>();
-  for (const row of statusRes.rows) {
-    statusMap.set(`${row.room_id}:${row.room_number}`, {
-      status: row.status,
-      updated_at: row.updated_at,
-    });
-  }
+  const statusMap = new Map(statusRes.rows.map((row) => [`${row.room_id}:${row.room_number}`, row]));
 
   const occupiedSet = new Set<string>();
   for (const row of occupiedRes.rows) {
@@ -57,6 +58,7 @@ export async function listHousekeepingRooms(): Promise<HousekeepingRoom[]> {
         status: entry?.status ?? "CLEAN",
         occupied: occupiedSet.has(`${room.id}:${roomNumber}`),
         updated_at: entry?.updated_at ?? null,
+        auto_clean_pending: entry?.auto_clean_pending ?? false,
       });
     }
   }
@@ -68,12 +70,15 @@ export async function setRoomHousekeepingStatus(
   roomNumber: string,
   status: HousekeepingStatus,
   db: Pick<PoolClient, "query"> = accounts(),
+  { afterCheckout = false }: { afterCheckout?: boolean } = {},
 ) {
   await db.query(
-    `INSERT INTO public.pms_housekeeping_status (room_id, room_number, status, updated_at)
-     VALUES ($1, $2, $3, NOW())
+    `INSERT INTO public.pms_housekeeping_status (room_id, room_number, status, updated_at, auto_clean_at)
+     VALUES ($1, $2, $3, statement_timestamp(),
+       CASE WHEN $4::boolean AND $3 = 'DIRTY' THEN statement_timestamp() + interval '30 minutes' END)
      ON CONFLICT (room_id, room_number)
-     DO UPDATE SET status = EXCLUDED.status, updated_at = NOW()`,
-    [roomId, roomNumber, status],
+     DO UPDATE SET status = EXCLUDED.status, updated_at = EXCLUDED.updated_at,
+       auto_clean_at = EXCLUDED.auto_clean_at`,
+    [roomId, roomNumber, status, afterCheckout],
   );
 }

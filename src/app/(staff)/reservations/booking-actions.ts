@@ -130,7 +130,7 @@ export async function checkOutBookingAction(bookingId: string): Promise<ActionSt
     invoiceNumber = invoice.number;
     await client.query("UPDATE public.bookings SET status = 'COMPLETED' WHERE id = $1", [bookingId]);
     for (const roomNumber of booking.assigned_room_numbers ?? []) {
-      await setRoomHousekeepingStatus(booking.room_id, roomNumber, "DIRTY", client);
+      await setRoomHousekeepingStatus(booking.room_id, roomNumber, "DIRTY", client, { afterCheckout: true });
     }
     await client.query("COMMIT");
   } catch (error) {

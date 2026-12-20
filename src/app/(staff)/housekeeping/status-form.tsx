@@ -22,9 +22,9 @@ export function HousekeepingStatusForm({ room }: { room: HousekeepingRoom }) {
       <input type="hidden" name="roomNumber" value={room.room_number} />
       {statuses.map(({ label, value }) => (
         <button key={value} type="submit" name="status" value={value}
-          disabled={pending || room.status === value}
+          disabled={pending || (room.status === value && !(value === "DIRTY" && room.auto_clean_pending))}
           className={room.status === value ? styles.actionBtnActive : styles.actionBtn}>
-          {label}
+          {value === "DIRTY" && room.auto_clean_pending ? "Keep dirty" : label}
         </button>
       ))}
       {state.error && <small role="alert">{state.error}</small>}

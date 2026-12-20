@@ -39,6 +39,8 @@ Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS and SMTP_FROM in the PMS environm
 Apply scripts/room-outages.sql to the shared PostgreSQL database before using individual room outages. Whole-category closures continue to use blocked_dates. Individual outages use room_outages. Deploy the matching hotel website changes so public availability, holds and final room assignments respect individual outages.
 
 Apply scripts/room-operational-status.sql after the room-outages migration. Inventory > Rooms stores ongoing Inactive and Maintenance states as open-ended outages. Returning a room to Active clears its ongoing status and keeps its scheduled outages.
+
+Apply `scripts/pms-housekeeping.sql` before deploying checkout auto-clean. Rooms marked Dirty by a successful checkout are treated as Clean after 30 minutes. Staff can select **Keep dirty** to cancel that timer. Manual status changes clear any pending timer.
 ## Production security configuration
 
 - Apply `scripts/pms-auth-attempts.sql` and `scripts/pms-guest-kyc-pan.sql` to the PMS database before deploying. Staff sign-in and reset email limits are shared across instances.
