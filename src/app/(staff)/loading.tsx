@@ -1,5 +1,5 @@
 import { LoadingIndicator } from "@/components/loading-indicator";
 
 export default function StaffLoading() {
-  return <LoadingIndicator />;
+  return <LoadingIndicator page />;
 }

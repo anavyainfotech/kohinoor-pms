@@ -6,11 +6,12 @@ import { DraftBillModal } from "../billing/draft-bill-modal";
 import { BookingDetailsOverlay } from "./booking-detail-content";
 import { BookingOverlay } from "./booking-overlay";
 import { getBookingDetails } from "./data";
+import styles from "./booking-overlay.module.css";
 
 export function LoadingDialog({ title, closeHref, children }: { title: string; closeHref: string; children: ReactNode }) {
   return (
     <Suspense fallback={
-      <BookingOverlay title={title} closeHref={closeHref}>
+      <BookingOverlay title={title} closeHref={closeHref} className={styles.loadingModal}>
         <LoadingIndicator label={`Loading ${title.toLowerCase()}…`} />
       </BookingOverlay>
     }>

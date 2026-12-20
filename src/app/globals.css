@@ -170,6 +170,8 @@ p { color: #525252; margin-top: 6px; font-size: .9rem; }
 }
 
 .pms-loading-inline { display: inline-flex; min-height: 0; }
+.pms-loading-page { min-block-size: 100dvh; }
+.workspace-content > main .pms-loading-page { min-block-size: 100%; }
 
 .pms-spinner,
 button[aria-busy="true"]::before {

@@ -1,6 +1,10 @@
-export function LoadingIndicator({ label = "Loading…", inline = false }: { label?: string; inline?: boolean }) {
+export function LoadingIndicator({ label = "Loading…", inline = false, page = false }: {
+  label?: string;
+  inline?: boolean;
+  page?: boolean;
+}) {
   return (
-    <span className={inline ? "pms-loading pms-loading-inline" : "pms-loading"} role="status">
+    <span className={`pms-loading${inline ? " pms-loading-inline" : page ? " pms-loading-page" : ""}`} role="status">
       <span className="pms-spinner" aria-hidden="true" />
       {label}
     </span>
