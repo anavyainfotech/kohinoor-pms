@@ -73,7 +73,7 @@ function StaffProfile({ name, email }: { name: string; email: string }) {
           <Link href="/forgot-password" onClick={closeProfile}>
             <KeyRound size={16} aria-hidden="true" /> Reset password
           </Link>
-          <button className={styles.profileSignOut} type="button" disabled={signingOut} onClick={signOut}>
+          <button className={styles.profileSignOut} type="button" disabled={signingOut} onClick={signOut} aria-busy={signingOut}>
             <LogOut size={16} aria-hidden="true" /> {signingOut ? "Signing out…" : "Sign out"}
           </button>
         </div>

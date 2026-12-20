@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { LoadingIndicator } from "@/components/loading-indicator";
+import { useLoadingNavigation } from "@/components/use-loading-navigation";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import styles from "../reservations/reservations.module.css";
@@ -11,6 +13,7 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 export function DayPicker({ day }: { day: string }) {
   const [month, setMonth] = useState(day.slice(0, 7));
+  const { pending, navigate } = useLoadingNavigation();
   const dropdown = useRef<HTMLDetailsElement>(null);
   const trigger = useRef<HTMLElement>(null);
   const date = new Date(month + "-01");
@@ -48,7 +51,7 @@ export function DayPicker({ day }: { day: string }) {
       <summary ref={trigger} className={styles.dateTrigger} aria-label={"Date " + shortDate.format(new Date(day))}>
         <CalendarDays size={16} aria-hidden="true" />
         {shortDate.format(new Date(day))}
-        <ChevronDown size={14} aria-hidden="true" />
+        {pending ? <LoadingIndicator label="Loading date…" inline /> : <ChevronDown size={14} aria-hidden="true" />}
       </summary>
       <div className={styles.datePopover} aria-label="Choose a date">
         <div className={styles.monthHeading}>
@@ -100,7 +103,9 @@ export function DayPicker({ day }: { day: string }) {
                   color: selected ? "#fff" : "var(--pms-ink)",
                   textDecoration: "none",
                 }}
-                onClick={() => {
+                onNavigate={(event) => {
+                  event.preventDefault();
+                  navigate("/reports?view=daily&day=" + value);
                   if (dropdown.current) dropdown.current.open = false;
                 }}
               >

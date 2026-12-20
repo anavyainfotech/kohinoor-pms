@@ -1,17 +1,15 @@
+import { LinkPending } from "@/components/link-pending";
 import { BookingSavedToast } from "@/components/action-toast";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
-import { getDraftBill } from "@/lib/billing";
-import { getGuestKyc } from "@/lib/kyc";
-import { DraftBillModal } from "../billing/draft-bill-modal";
 import { ReservationsRefresh } from "./reservations-refresh";
 import { BookingOverlay } from "./booking-overlay";
-import { BookingDetailsOverlay } from "./booking-detail-content";
+import { BillDialogContent, BookingDialogContent, LoadingDialog, loadBillDialog, loadBookingDialog } from "./loading-dialogs";
 import { WalkInContent } from "./new/walk-in-content";
 import { RoomCalendar } from "./room-calendar";
 import { WeekDatePicker } from "./week-date-picker";
-import { getBookingDetails, getReservationCalendar, hotelToday, savedWalkInReference, validDay } from "./data";
+import { getReservationCalendar, hotelToday, savedWalkInReference, validDay } from "./data";
 import styles from "./reservations.module.css";
 
 const firstStart = "1900-01-08";
@@ -32,12 +30,9 @@ export default async function Reservations({ searchParams }: {
   const calendarHref = "/reservations?start=" + start;
   const bookingHref = calendarHref + "&booking=" + encodeURIComponent(bookingId);
   const showBill = Boolean(bookingId) && params.bill === "1";
-  const [week, booking, kyc, bill] = await Promise.all([
-    getReservationCalendar(start).catch(() => null),
-    bookingId && !showBill ? getBookingDetails(bookingId).catch(() => null) : Promise.resolve(null),
-    bookingId && !showBill ? getGuestKyc(bookingId).catch(() => null) : Promise.resolve(null),
-    showBill ? getDraftBill(bookingId).catch(() => null) : Promise.resolve(null),
-  ]);
+  const bookingData = bookingId && !showBill ? loadBookingDialog(bookingId) : null;
+  const billData = showBill ? loadBillDialog(bookingId) : null;
+  const week = await getReservationCalendar(start).catch(() => null);
 
   return (
     <section aria-label="Room Calendar">
@@ -48,6 +43,7 @@ export default async function Reservations({ searchParams }: {
           <WeekDatePicker key={start} start={start} today={today} first={firstStart} last={lastStart} />
           <Link href={calendarHref + "&new=1"} scroll={false} prefetch={false} className={"button " + styles.newBooking}>
             <Plus size={16} aria-hidden="true" /> New Booking
+            <LinkPending />
           </Link>
         </div>
       </div>
@@ -56,14 +52,22 @@ export default async function Reservations({ searchParams }: {
         <p role="alert">Room calendar could not be loaded. Refresh to retry.</p>
       )}
       {showNew && (
-        <BookingOverlay key="new" title="New walk-in booking" closeHref={calendarHref}>
-          <WalkInContent today={today} cancelHref={calendarHref} />
-        </BookingOverlay>
+        <LoadingDialog key="new" title="New walk-in booking" closeHref={calendarHref}>
+          <BookingOverlay title="New walk-in booking" closeHref={calendarHref}>
+            <WalkInContent today={today} cancelHref={calendarHref} />
+          </BookingOverlay>
+        </LoadingDialog>
       )}
-      {bookingId && !showBill && (
-        <BookingDetailsOverlay key={bookingId} booking={booking} kyc={kyc} billHref={bookingHref + "&bill=1"} closeHref={calendarHref} />
+      {bookingData && (
+        <LoadingDialog key={bookingId} title="Booking details" closeHref={calendarHref}>
+          <BookingDialogContent data={bookingData} billHref={bookingHref + "&bill=1"} closeHref={calendarHref} />
+        </LoadingDialog>
       )}
-      {showBill && <DraftBillModal key={"bill-" + bookingId} bill={bill} closeHref={bookingHref} />}
+      {billData && (
+        <LoadingDialog key={"bill-" + bookingId} title="Bill" closeHref={bookingHref}>
+          <BillDialogContent data={billData} closeHref={bookingHref} />
+        </LoadingDialog>
+      )}
     </section>
   );
 }

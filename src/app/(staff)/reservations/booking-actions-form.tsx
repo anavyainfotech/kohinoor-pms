@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useActionState, useState, useTransition } from "react";
 import { showActionToast, useActionToast } from "@/components/action-toast";
+import { LoadingIndicator } from "@/components/loading-indicator";
 import type { BookingDetails } from "./data";
 import styles from "./booking-overlay.module.css";
 import {
@@ -82,6 +83,7 @@ export function BookingActionsForm({ booking, billHref, openCheckIn = false }: {
           Cancel Booking
         </button>
       </div>
+      {pendingAction && <LoadingIndicator label="Updating booking…" inline />}
 
       {(feedback.error || editState.error || checkInState.error) && (
         <p role="alert" style={{ margin: 0, color: "#991b1b", fontSize: ".8rem" }}>
@@ -103,7 +105,7 @@ export function BookingActionsForm({ booking, billHref, openCheckIn = false }: {
           <label>
             <input type="checkbox" name="idVerified" required disabled={busy} /> Guest ID verified
           </label>
-          <button className="button" type="submit" disabled={busy}>
+          <button className="button" type="submit" disabled={busy} aria-busy={checkInPending}>
             {checkInPending ? "Checking in..." : "Confirm Check-in"}
           </button>
         </form>
@@ -133,7 +135,7 @@ export function BookingActionsForm({ booking, billHref, openCheckIn = false }: {
             />
           </label>
           <div style={{ display: "flex", gap: 10 }}>
-            <button type="submit" className="button" disabled={busy}>
+            <button type="submit" className="button" disabled={busy} aria-busy={editPending}>
               {editPending ? "Saving..." : "Save Changes"}
             </button>
           </div>
@@ -151,7 +153,7 @@ export function CheckoutButton({ bookingId, disabled = false }: { bookingId: str
   }, {});
   return (
     <form action={submit}>
-      <button className="button" type="submit" disabled={disabled || pending}>
+      <button className="button" type="submit" disabled={disabled || pending} aria-busy={pending}>
         {pending ? "Checking out..." : "Check Out"}
       </button>
       {state.error && <p role="alert">{state.error}</p>}

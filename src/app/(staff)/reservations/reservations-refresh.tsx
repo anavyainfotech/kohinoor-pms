@@ -19,7 +19,7 @@ export function ReservationsRefresh({ autoRefresh = true }: { autoRefresh?: bool
   }, [autoRefresh, router]);
 
   return (
-    <button type="button" className={styles.refresh} disabled={pending} onClick={() => startTransition(() => router.refresh())}>
+    <button type="button" className={styles.refresh} disabled={pending} onClick={() => startTransition(() => router.refresh())} aria-busy={pending}>
       <RefreshCw size={15} aria-hidden="true" />
       {pending ? "Refreshing…" : "Refresh"}
     </button>

@@ -90,7 +90,7 @@ export function GuestKycForm({ bookingId }: { bookingId: string }) {
           onChange={(e) => handleFile(e.target.files?.[0])}
           style={{ display: "none" }}
         />
-        <button type="button" className="button" disabled={busy} onClick={() => fileRef.current?.click()} style={{ minHeight: 30, padding: "3px 11px", borderRadius: 9999, fontSize: ".78rem" }}>
+        <button type="button" className="button" disabled={busy} onClick={() => fileRef.current?.click()} style={{ minHeight: 30, padding: "3px 11px", borderRadius: 9999, fontSize: ".78rem" }} aria-busy={scanning}>
           {scanning ? "Scanning…" : "Scan ID photo"}
         </button>
         <span style={{ color: "#78716c" }}>Auto-fills Aadhaar or PAN number from a photo.</span>
@@ -99,7 +99,7 @@ export function GuestKycForm({ bookingId }: { bookingId: string }) {
       {state.error && <p role="alert" style={{ margin: 0, color: "#991b1b", fontSize: ".8rem" }}>{state.error}</p>}
       {state.message && <p role="status" style={{ margin: 0, fontSize: ".8rem" }}>{state.message}</p>}
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <button type="submit" className="button" disabled={busy} style={{ minHeight: 32, padding: "4px 12px", borderRadius: 9999, fontSize: ".8rem" }}>
+        <button type="submit" className="button" disabled={busy} style={{ minHeight: 32, padding: "4px 12px", borderRadius: 9999, fontSize: ".8rem" }} aria-busy={pending}>
           {pending ? "Saving…" : "Save ID"}
         </button>
         <button type="button" onClick={() => setOpen(false)} style={{ background: "none", border: "none", padding: 0, font: "inherit", fontSize: ".8rem", color: "#44403c", textDecoration: "underline", cursor: "pointer" }}>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { LoadingIndicator } from "@/components/loading-indicator";
 import { useActionToast } from "@/components/action-toast";
 import type { HousekeepingRoom, HousekeepingStatus } from "@/lib/housekeeping";
 import { updateHousekeepingStatus } from "./actions";
@@ -27,6 +28,7 @@ export function HousekeepingStatusForm({ room }: { room: HousekeepingRoom }) {
           {value === "DIRTY" && room.auto_clean_pending ? "Keep dirty" : label}
         </button>
       ))}
+      {pending && <LoadingIndicator label="Updating room…" inline />}
       {state.error && <small role="alert">{state.error}</small>}
     </form>
   );

@@ -1,10 +1,13 @@
 "use client";
 
+import { LinkPending } from "@/components/link-pending";
+
 import { Bell } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { markNotificationsRead } from "@/app/notification-actions";
 import { showActionToast } from "./action-toast";
+import { LoadingIndicator } from "./loading-indicator";
 import styles from "@/app/topbar.module.css";
 
 const labels = {
@@ -103,11 +106,11 @@ export function NotificationBell() {
         <div className={styles.notificationsHeader}>
           <h2>Notifications</h2>
           {throughId &&
-            <button type="button" disabled={marking} onClick={() => void markRead({ throughId })}>Mark all read</button>}
+            <button type="button" disabled={marking} onClick={() => void markRead({ throughId })} aria-busy={marking}>Mark all read</button>}
         </div>
         {unavailable && <p role="status">Notifications could not load. <button type="button" onClick={() => void refresh()}>Retry</button></p>}
-        {!notifications && !unavailable && <p role="status">Loading notifications…</p>}
-        {notifications?.length === 0 && !unavailable && <p>You're all caught up.</p>}
+        {!notifications && !unavailable && <LoadingIndicator label="Loading notifications…" inline />}
+        {notifications?.length === 0 && !unavailable && <p>You&apos;re all caught up.</p>}
         {Boolean(notifications?.length) && (
           <ul className={styles.notificationsList}>
             {notifications?.map((notification) => {
@@ -122,6 +125,7 @@ export function NotificationBell() {
                     }}>
                     <strong>{labels[notification.kind]}</strong>
                     <small>{notification.reference} · {timestamp.format(new Date(notification.createdAt))}</small>
+                    <LinkPending />
                   </Link>
                 </li>
               );

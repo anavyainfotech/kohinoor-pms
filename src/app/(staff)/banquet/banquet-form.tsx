@@ -54,7 +54,7 @@ export function BanquetForm() {
         </div>
         {state.error && <p role="alert" style={{ margin: 0, color: "#991b1b", fontSize: ".8rem" }}>{state.error}</p>}
         <div className={styles.formActions}>
-          <button type="submit" className={"button " + styles.button} disabled={pending}>{pending ? "Saving…" : "Save event"}</button>
+          <button type="submit" className={"button " + styles.button} disabled={pending} aria-busy={pending}>{pending ? "Saving…" : "Save event"}</button>
           <button type="button" className={styles.textButton} onClick={() => setOpen(false)}>Cancel</button>
         </div>
       </form>

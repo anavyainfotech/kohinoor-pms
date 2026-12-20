@@ -2,7 +2,7 @@
 
 import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useTransition, type ReactNode } from "react";
 import styles from "./booking-overlay.module.css";
 
 export function BookingOverlay({ title, closeHref, drawer = false, actions, footer, className, children }: {
@@ -16,6 +16,7 @@ export function BookingOverlay({ title, closeHref, drawer = false, actions, foot
 }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
+  const [closing, startClosing] = useTransition();
 
   useEffect(() => {
     const panel = dialog.current;
@@ -25,7 +26,7 @@ export function BookingOverlay({ title, closeHref, drawer = false, actions, foot
   }, []);
 
   function close() {
-    router.replace(closeHref, { scroll: false });
+    if (!closing) startClosing(() => router.replace(closeHref, { scroll: false }));
   }
 
   return (
@@ -37,8 +38,9 @@ export function BookingOverlay({ title, closeHref, drawer = false, actions, foot
           <h2 id="booking-overlay-title">{title}</h2>
           <div className={styles.headerActions}>
             {actions}
-            <button type="button" className={styles.close} aria-label="Close" onClick={close}>
-              <X size={20} aria-hidden="true" />
+            <button type="button" className={styles.close} aria-label={closing ? "Closing" : "Close"}
+              aria-busy={closing} disabled={closing} onClick={close}>
+              {!closing && <X size={20} aria-hidden="true" />}
             </button>
           </div>
         </div>

@@ -63,7 +63,7 @@ export function BillPaymentForm({ bookingId, paymentId, maximum, suggested, veri
       </fieldset>
       {state.error && <p className={styles.error} role="alert">{state.error}</p>}
       {state.message && <p role="status">{state.message}</p>}
-      <button className={"button " + styles.button} type="submit" disabled={pending}>
+      <button className={"button " + styles.button} type="submit" disabled={pending} aria-busy={pending}>
         {pending ? "Saving…" : verifyUpi ? "Confirm UPI Payment" : "Record Payment"}
       </button>
     </form>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LinkPending } from "@/components/link-pending";
 import type { ReactNode } from "react";
 import type { BookingDetails } from "./data";
 import type { GuestKyc } from "@/lib/kyc";
@@ -94,7 +95,7 @@ export function BookingDetailsOverlay({ booking, billHref, closeHref, kyc, openC
   drawer?: boolean;
 }) {
   const billAction = booking && (
-    <Link className={"button " + styles.billButton} href={billHref} scroll={false} prefetch={false}>View Bill</Link>
+    <Link className={"button " + styles.billButton} href={billHref} scroll={false} prefetch={false}>View Bill<LinkPending /></Link>
   );
   const bookingActions = booking?.status === "CONFIRMED" && (
     <BookingActionsForm booking={booking} billHref={billHref} openCheckIn={openCheckIn} />

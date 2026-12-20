@@ -1,3 +1,5 @@
+import { LinkPending } from "@/components/link-pending";
+import { ReportDownload } from "@/components/report-download";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { currentIstMonth, getDailyReport, getMonthlyGstReport, todayIstDay } from "@/lib/reports";
@@ -68,12 +70,14 @@ export default async function ReportsPage({ searchParams }: {
             className={view === "daily" ? styles.tabActive : styles.tab}
           >
             Daily collection
+            <LinkPending />
           </Link>
           <Link
             href={"/reports?view=gst&month=" + requestedMonth}
             className={view === "gst" ? styles.tabActive : styles.tab}
           >
             Monthly GST
+            <LinkPending />
           </Link>
         </nav>
 
@@ -84,7 +88,7 @@ export default async function ReportsPage({ searchParams }: {
         ) : (
           <div className={styles.filter}>
             <MonthPicker key={requestedMonth} month={requestedMonth} />
-            <a className={"button " + styles.button} href={"/api/reports/gst?month=" + requestedMonth}>Download Excel</a>
+            <ReportDownload className={"button " + styles.button} href={"/api/reports/gst?month=" + requestedMonth} />
           </div>
         )}
       </div>
@@ -138,7 +142,7 @@ export default async function ReportsPage({ searchParams }: {
                     <td>{p.mode}</td>
                     <td>{p.reference ?? "—"}</td>
                     <td>{money(p.amount_paise)}</td>
-                    <td><Link className={styles.link} href={"/billing?bill=" + p.booking_id}>Open</Link></td>
+                    <td><Link className={styles.link} href={"/billing?bill=" + p.booking_id}>Open<LinkPending /></Link></td>
                   </tr>
                 ))}
               </tbody>
@@ -174,7 +178,7 @@ export default async function ReportsPage({ searchParams }: {
                     <td>{money(row.total_paise)}</td>
                     <td>{money(row.received_paise)}</td>
                     <td>{money(row.balance_paise)}</td>
-                    <td><Link className={styles.link} href={"/billing?bill=" + row.booking_id}>Open</Link></td>
+                    <td><Link className={styles.link} href={"/billing?bill=" + row.booking_id}>Open<LinkPending /></Link></td>
                   </tr>
                 ))}
               </tbody>
@@ -227,7 +231,7 @@ export default async function ReportsPage({ searchParams }: {
                   <tbody>
                     {gstReport.invoices.map((inv) => (
                       <tr key={inv.invoice_number}>
-                        <td><Link className={styles.link} href={"/billing?bill=" + inv.booking_id}>{inv.invoice_number}</Link></td>
+                        <td><Link className={styles.link} href={"/billing?bill=" + inv.booking_id}>{inv.invoice_number}<LinkPending /></Link></td>
                         <td>{dateFmt.format(new Date(inv.issued_at))}</td>
                         <td>{inv.booking_number} · {inv.company_name || inv.guest_name || "Guest"}</td>
                         <td>{inv.gstin ?? "B2C"}</td>

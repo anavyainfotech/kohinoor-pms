@@ -1,3 +1,4 @@
+import { PendingSubmit } from "@/components/pending-submit";
 ﻿import { requireAdmin } from "@/lib/auth";
 import { accounts as pool } from "@/lib/accounts";
 import { getBillingSettings, validGstin } from "@/lib/billing";
@@ -54,16 +55,16 @@ export default async function SettingsPage() {
                           <form action={updateStaffRoleAction}>
                             <input type="hidden" name="userId" value={u.id} />
                             <input type="hidden" name="role" value={isAdmin ? "GUEST" : "ADMIN"} />
-                            <button type="submit" style={{ background: "none", border: "1px solid #d6d3d1", borderRadius: 6, padding: "4px 8px", font: "inherit", cursor: "pointer" }}>
+                            <PendingSubmit style={{ background: "none", border: "1px solid #d6d3d1", borderRadius: 6, padding: "4px 8px", font: "inherit", cursor: "pointer" }}>
                               {isAdmin ? "Set Guest" : "Set Admin"}
-                            </button>
+                            </PendingSubmit>
                           </form>
                           <form action={toggleStaffBanAction}>
                             <input type="hidden" name="userId" value={u.id} />
                             <input type="hidden" name="banned" value={isAdmin ? "true" : "false"} />
-                            <button type="submit" style={{ background: "none", border: "1px solid #fecaca", color: "#991b1b", borderRadius: 6, padding: "4px 8px", font: "inherit", cursor: "pointer" }}>
+                            <PendingSubmit style={{ background: "none", border: "1px solid #fecaca", color: "#991b1b", borderRadius: 6, padding: "4px 8px", font: "inherit", cursor: "pointer" }}>
                               {isAdmin ? "Disable" : "Enable"}
-                            </button>
+                            </PendingSubmit>
                           </form>
                         </div>
                       )}

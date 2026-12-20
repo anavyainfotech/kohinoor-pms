@@ -3,14 +3,11 @@ import { LinkPending } from "@/components/link-pending";
 import Link from "next/link";
 import { ArrowDownLeft, ArrowUpRight, BedDouble, CalendarDays, DoorOpen } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
-import { getDraftBill } from "@/lib/billing";
 import { getFrontDesk, type DeskBooking } from "@/lib/front-desk";
-import { getGuestKyc } from "@/lib/kyc";
-import { BookingDetailsOverlay } from "./reservations/booking-detail-content";
-import { getBookingDetails, hotelToday, savedWalkInReference } from "./reservations/data";
+import { hotelToday, savedWalkInReference } from "./reservations/data";
 import { BookingOverlay } from "./reservations/booking-overlay";
+import { BillDialogContent, BookingDialogContent, LoadingDialog, loadBillDialog, loadBookingDialog } from "./reservations/loading-dialogs";
 import { WalkInContent } from "./reservations/new/walk-in-content";
-import { DraftBillModal } from "./billing/draft-bill-modal";
 import { ReservationsRefresh } from "./reservations/reservations-refresh";
 import { RoomOccupancyChart } from "./room-occupancy-chart";
 import styles from "./front-desk.module.css";
@@ -61,14 +58,15 @@ function BookingList({ id, title, empty, bookings, detailHref = "/?" }: {
               </div>
               {booking.status === "COMPLETED" && <small>Completed</small>}
               {id === "departures" && booking.arrived_at && booking.status === "CONFIRMED" ? (
-                <Link href={detailHref + "bill=" + encodeURIComponent(booking.id)} scroll={false}>Settle &amp; Check Out</Link>
+                <Link href={detailHref + "bill=" + encodeURIComponent(booking.id)} scroll={false}>Settle &amp; Check Out<LinkPending /></Link>
               ) : (
                 <Link href={detailHref + "booking=" + encodeURIComponent(booking.id) + (id === "arrivals" ? "&checkIn=1" : "")} scroll={false}>
                   {id === "arrivals" ? "Check in" : "Manage"}
+                  <LinkPending />
                 </Link>
               )}
               {!(id === "departures" && booking.arrived_at && booking.status === "CONFIRMED") &&
-                <Link href={detailHref + "bill=" + encodeURIComponent(booking.id)} scroll={false}>Bill</Link>}
+                <Link href={detailHref + "bill=" + encodeURIComponent(booking.id)} scroll={false}>Bill<LinkPending /></Link>}
             </li>
           ))}
         </ul>
@@ -113,15 +111,13 @@ export default async function FrontDesk({ searchParams }: {
   const bookingId = !showNew && typeof params.bill === "string" && /^[a-zA-Z0-9_-]{1,160}$/.test(params.bill) ? params.bill : "";
   const detailId = !showNew && !bookingId && typeof params.booking === "string" && /^[a-zA-Z0-9_-]{1,160}$/.test(params.booking) ? params.booking : "";
   const inventoryDays = view === null ? 7 : view === "availability" ? 1 : 0;
-  const [desk, bill, booking, kyc] = await Promise.all([
-    getFrontDesk({ inventoryDays }).catch((error: unknown) => {
-      console.error("Could not load Front Desk", error);
-      return null;
-    }),
-    bookingId ? getDraftBill(bookingId).catch(() => null) : Promise.resolve(null),
-    detailId ? getBookingDetails(detailId).catch(() => null) : Promise.resolve(null),
-    detailId ? getGuestKyc(detailId).catch(() => null) : Promise.resolve(null),
-  ]);
+  const bookingData = detailId ? loadBookingDialog(detailId) : null;
+  const billData = bookingId ? loadBillDialog(bookingId) : null;
+  const desk = await getFrontDesk({ inventoryDays }).catch((error: unknown) => {
+    console.error("Could not load Front Desk", error);
+    return null;
+  });
+  const billCloseHref = params.returnToBooking === "1" ? `${detailHref}booking=${encodeURIComponent(bookingId)}` : viewHref;
 
   if (!desk) {
     return (
@@ -157,7 +153,7 @@ export default async function FrontDesk({ searchParams }: {
           <ReservationsRefresh autoRefresh={!showNew && !detailId && !bookingId} />
           {view ? <Link className="button" href="/">Back to Front Desk</Link> : (
             <>
-              <Link className="button" href="/?new=1" scroll={false} prefetch={false}>+ New walk-in</Link>
+              <Link className="button" href="/?new=1" scroll={false} prefetch={false}>+ New walk-in<LinkPending /></Link>
               <Link className="button" href="/reservations">Open reservations</Link>
             </>
           )}
@@ -190,14 +186,23 @@ export default async function FrontDesk({ searchParams }: {
       )}
 
       {showNew && (
-        <BookingOverlay title="New walk-in booking" closeHref="/">
-          <WalkInContent today={hotelToday()} cancelHref="/" returnTo="desk" />
-        </BookingOverlay>
+        <LoadingDialog title="New walk-in booking" closeHref="/">
+          <BookingOverlay title="New walk-in booking" closeHref="/">
+            <WalkInContent today={hotelToday()} cancelHref="/" returnTo="desk" />
+          </BookingOverlay>
+        </LoadingDialog>
       )}
-      {detailId && <BookingDetailsOverlay key={detailId + (params.checkIn === "1" ? "-check-in" : "")} booking={booking} kyc={kyc} openCheckIn={params.checkIn === "1"}
-        billHref={`${detailHref}bill=${encodeURIComponent(detailId)}&returnToBooking=1`} closeHref={viewHref} />}
-      {bookingId && <DraftBillModal key={"bill-" + bookingId} bill={bill}
-        closeHref={params.returnToBooking === "1" ? `${detailHref}booking=${encodeURIComponent(bookingId)}` : viewHref} />}
+      {bookingData && (
+        <LoadingDialog key={detailId + (params.checkIn === "1" ? "-check-in" : "")} title="Booking details" closeHref={viewHref}>
+          <BookingDialogContent data={bookingData} openCheckIn={params.checkIn === "1"}
+            billHref={`${detailHref}bill=${encodeURIComponent(detailId)}&returnToBooking=1`} closeHref={viewHref} />
+        </LoadingDialog>
+      )}
+      {billData && (
+        <LoadingDialog key={"bill-" + bookingId} title="Bill" closeHref={billCloseHref}>
+          <BillDialogContent data={billData} closeHref={billCloseHref} />
+        </LoadingDialog>
+      )}
     </div>
   );
 }

@@ -36,7 +36,7 @@ export function RoomRow({ room }: { room: RoomSetting }) {
           <input name="listed" type="checkbox" defaultChecked={room.listed} />
           Listed in website settings
         </label>
-        <button className="button" type="submit" disabled={pending}>{pending ? "Saving…" : "Save settings"}</button>
+        <button className="button" type="submit" disabled={pending} aria-busy={pending}>{pending ? "Saving…" : "Save settings"}</button>
         <div className={styles.rowFeedback}><Feedback state={state} /></div>
       </form>
     </li>

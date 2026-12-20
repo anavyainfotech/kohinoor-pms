@@ -1,3 +1,5 @@
+import { LinkPending } from "@/components/link-pending";
+import { GuestSearch } from "./guest-search";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { listGuests } from "@/lib/guests";
@@ -44,17 +46,7 @@ export default async function GuestsPage({ searchParams }: {
       </div>
 
       <div className={styles.toolbar}>
-        <form method="get" className={styles.search}>
-          <input
-            name="q"
-            type="search"
-            defaultValue={query}
-            placeholder="Search name, phone, or email"
-            aria-label="Search guests"
-          />
-          <button type="submit" className={"button " + styles.button}>Search</button>
-          {query && <Link className={styles.link} href="/guests">Clear</Link>}
-        </form>
+        <GuestSearch key={query} query={query} />
       </div>
 
       {guests.length === 0 ? (
@@ -82,7 +74,7 @@ export default async function GuestsPage({ searchParams }: {
                   <td>{g.stays_count}</td>
                   <td>{g.last_check_in}</td>
                   <td>{g.kyc_label ? g.kyc_label.replace("_", " ") : "—"}</td>
-                  <td><Link className={styles.link} href={"/reservations?booking=" + g.last_booking_id}>View</Link></td>
+                  <td><Link className={styles.link} href={"/reservations?booking=" + g.last_booking_id}>View<LinkPending /></Link></td>
                 </tr>
               ))}
             </tbody>

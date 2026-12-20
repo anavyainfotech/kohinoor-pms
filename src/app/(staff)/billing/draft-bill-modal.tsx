@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import Image from "next/image";
 import Link from "next/link";
+import { PendingSubmit } from "@/components/pending-submit";
 import type { getDraftBill } from "@/lib/billing";
 import { BookingOverlay } from "../reservations/booking-overlay";
 import { CheckoutButton } from "../reservations/booking-actions-form";
@@ -250,9 +251,9 @@ function BillPaymentHistory({ bill }: { bill: DraftBill }) {
                   {money(payment.amount)}
                   {!payment.opening && (
                     <form action={async () => { "use server"; await voidBookingPayment(bill.booking.id, payment.id); }} style={{ display: "inline", marginLeft: 8 }}>
-                      <button type="submit" style={{ background: "none", border: "none", padding: 0, font: "inherit", fontSize: ".75rem", color: "#991b1b", textDecoration: "underline", cursor: "pointer" }}>
+                      <PendingSubmit style={{ background: "none", border: "none", padding: 0, font: "inherit", fontSize: ".75rem", color: "#991b1b", textDecoration: "underline", cursor: "pointer" }}>
                         Refund
-                      </button>
+                      </PendingSubmit>
                     </form>
                   )}
                 </td>

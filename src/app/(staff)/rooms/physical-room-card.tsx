@@ -43,7 +43,7 @@ export function PhysicalRoomCard({ room }: { room: PhysicalRoom }) {
           options={statusOptions}
           disabled={pending}
         />
-        <button className="button" disabled={pending || selected === room.status} type="submit">
+        <button className="button" disabled={pending || selected === room.status} type="submit" aria-busy={pending}>
           {pending ? "Saving…" : "Save"}
         </button>
       </form>

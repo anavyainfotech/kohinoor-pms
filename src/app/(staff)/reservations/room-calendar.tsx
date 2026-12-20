@@ -1,3 +1,4 @@
+import { LinkPending } from "@/components/link-pending";
 import Link from "next/link";
 import { shiftDay, WEEK_LENGTH, type getReservationCalendar } from "./data";
 import styles from "./reservations.module.css";
@@ -28,6 +29,7 @@ function CalendarRow({ row, days, start }: { row: Row; days: string[]; start: st
             <Link key={entry.key} href={"/reservations?start=" + start + "&booking=" + encodeURIComponent(entry.key)}
               scroll={false} prefetch={false} style={placement} className={styles.bookingBar} title={detail} aria-label={detail}>
               {entry.label}
+              <LinkPending />
             </Link>
           ) : (
             <span key={entry.key} style={placement} className={styles.blockBar} title={detail}>{entry.label}</span>

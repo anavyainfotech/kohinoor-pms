@@ -1,3 +1,5 @@
+import { LinkPending } from "@/components/link-pending";
+import { PendingSubmit } from "@/components/pending-submit";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { listEnquiries, type EnquiryStatus } from "@/lib/enquiries";
@@ -72,17 +74,17 @@ export default async function EnquiriesPage() {
                           <input type="hidden" name="id" value={e.id} />
                           <input type="hidden" name="source" value={e.source} />
                           <input type="hidden" name="status" value={s.value} />
-                          <button
-                            type="submit"
+                          <PendingSubmit
                             disabled={e.status === s.value}
                             className={e.status === s.value ? styles.actionBtnActive : styles.actionBtn}
                           >
                             {s.label}
-                          </button>
+                          </PendingSubmit>
                         </form>
                       ))}
                       <Link href="/reservations?new=1" className={styles.actionBtn}>
                         Create Booking
+                        <LinkPending />
                       </Link>
                     </div>
                   </td>

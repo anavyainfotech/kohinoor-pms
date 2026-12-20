@@ -2,6 +2,7 @@
 
 import { Bot, Send, Sparkles, Trash2, X } from "lucide-react";
 import { useState } from "react";
+import { LoadingIndicator } from "./loading-indicator";
 
 type ChatMessage = {
   role: "user" | "assistant";
@@ -138,7 +139,7 @@ export function PmsAssistant() {
               ))}
               {loading && (
                 <div className="mr-auto w-fit rounded-2xl bg-stone-100 px-3.5 py-2.5 text-xs text-stone-500">
-                  Thinking...
+                  <LoadingIndicator label="Thinking…" inline />
                 </div>
               )}
             </div>

@@ -1,7 +1,8 @@
+import { LinkPending } from "@/components/link-pending";
 ﻿import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
-import { getBillingSettings, getDraftBill, listBillBookings } from "@/lib/billing";
-import { DraftBillModal } from "./draft-bill-modal";
+import { getBillingSettings, listBillBookings } from "@/lib/billing";
+import { BillDialogContent, LoadingDialog, loadBillDialog } from "../reservations/loading-dialogs";
 import styles from "./billing.module.css";
 
 export default async function BillingPage({ searchParams }: {
@@ -10,10 +11,8 @@ export default async function BillingPage({ searchParams }: {
   await requireAdmin();
   const params = await searchParams;
   const bookingId = typeof params.bill === "string" && /^[a-zA-Z0-9_-]{1,160}$/.test(params.bill) ? params.bill : "";
-  const [data, bill] = await Promise.all([
-    Promise.all([listBillBookings(), getBillingSettings()]).catch(() => null),
-    bookingId ? getDraftBill(bookingId).catch(() => null) : Promise.resolve(null),
-  ]);
+  const billData = bookingId ? loadBillDialog(bookingId) : null;
+  const data = await Promise.all([listBillBookings(), getBillingSettings()]).catch(() => null);
 
   return (
     <section className={styles.page} aria-label="Billing and payments">
@@ -33,6 +32,7 @@ export default async function BillingPage({ searchParams }: {
                       <td>{booking.payment_status === "PAID" ? "Paid" : "Pending"}</td>
                       <td><Link className={styles.link} href={"/billing?bill=" + encodeURIComponent(booking.id)} scroll={false} prefetch={false}>
                         {booking.invoice_number ?? "View Bill"}
+                        <LinkPending />
                       </Link></td>
                     </tr>
                   ))}
@@ -42,7 +42,11 @@ export default async function BillingPage({ searchParams }: {
           )}
         </>
       )}
-      {bookingId && <DraftBillModal key={bookingId} bill={bill} closeHref="/billing" />}
+      {billData && (
+        <LoadingDialog key={bookingId} title="Bill" closeHref="/billing">
+          <BillDialogContent data={billData} closeHref="/billing" />
+        </LoadingDialog>
+      )}
     </section>
   );
 }

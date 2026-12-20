@@ -1,3 +1,4 @@
+import { PendingSubmit } from "@/components/pending-submit";
 import { requireAdmin } from "@/lib/auth";
 import { listBanquetEvents, type BanquetStatus } from "@/lib/banquet";
 import { openBanquetBillAction, setBanquetStatusAction } from "./actions";
@@ -82,13 +83,12 @@ export default async function BanquetPage() {
                         <form key={s.value} action={setBanquetStatusAction}>
                           <input type="hidden" name="id" value={e.id} />
                           <input type="hidden" name="status" value={s.value} />
-                          <button
-                            type="submit"
+                          <PendingSubmit
                             disabled={e.status === s.value}
                             className={e.status === s.value ? styles.actionBtnActive : styles.actionBtn}
                           >
                             {s.label}
-                          </button>
+                          </PendingSubmit>
                         </form>
                       ))}
                     </div>
@@ -96,7 +96,7 @@ export default async function BanquetPage() {
                   <td>
                     <form action={openBanquetBillAction}>
                       <input type="hidden" name="id" value={e.id} />
-                      <button type="submit" className={styles.textButton}>Bill</button>
+                      <PendingSubmit className={styles.textButton}>Bill</PendingSubmit>
                     </form>
                   </td>
                 </tr>

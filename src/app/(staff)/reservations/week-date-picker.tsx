@@ -1,6 +1,8 @@
 ﻿"use client";
 
 import Link from "next/link";
+import { LoadingIndicator } from "@/components/loading-indicator";
+import { useLoadingNavigation } from "@/components/use-loading-navigation";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import styles from "./reservations.module.css";
@@ -16,6 +18,7 @@ export function WeekDatePicker({ start, today, first, last }: {
   last: string;
 }) {
   const [month, setMonth] = useState(start.slice(0, 7));
+  const { pending, navigate } = useLoadingNavigation();
   const dropdown = useRef<HTMLDetailsElement>(null);
   const trigger = useRef<HTMLElement>(null);
   const date = new Date(month + "-01");
@@ -49,7 +52,7 @@ export function WeekDatePicker({ start, today, first, last }: {
       <summary ref={trigger} className={styles.dateTrigger} aria-label={"Week starting " + shortDate.format(new Date(start))}>
         <CalendarDays size={16} aria-hidden="true" />
         {shortDate.format(new Date(start))}
-        <ChevronDown size={14} aria-hidden="true" />
+        {pending ? <LoadingIndicator label="Loading week…" inline /> : <ChevronDown size={14} aria-hidden="true" />}
       </summary>
       <div className={styles.datePopover} aria-label="Choose a week start date">
         <div className={styles.monthHeading}>
@@ -71,7 +74,9 @@ export function WeekDatePicker({ start, today, first, last }: {
             return (
               <Link key={day} href={"/reservations?start=" + day} prefetch={false} scroll={false}
                 aria-label={shortDate.format(new Date(day))} aria-current={day === start ? "date" : undefined}
-                data-today={day === today || undefined} onClick={() => {
+                data-today={day === today || undefined} onNavigate={(event) => {
+                  event.preventDefault();
+                  navigate("/reservations?start=" + day, { scroll: false });
                   if (dropdown.current) dropdown.current.open = false;
                   trigger.current?.focus();
                 }}>
