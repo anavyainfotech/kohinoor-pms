@@ -34,7 +34,7 @@ function BillAmounts({ bill, allowRemove = false, printable = false }: {
           </tr></thead>
           <tbody>
             <tr>
-              <td>{bill.booking.room_title || "Room stay"}<small>{bill.booking.check_in} to {bill.booking.check_out} · {bill.booking.nights} nights</small>
+              <td>{bill.booking.room_title || "Room stay"}<small>{bill.booking.check_in} to {bill.booking.check_out} · {bill.booking.nights === 0 ? "Day use" : bill.booking.nights + " nights"}</small>
                 {!combinedTax && <small>SAC 996311{bill.roomRate !== null && " · GST " + bill.roomRate / 100 + "%"}</small>}
               </td>
               <td>{money(bill.roomAmount)}</td>

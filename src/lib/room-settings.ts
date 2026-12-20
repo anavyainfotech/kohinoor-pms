@@ -127,12 +127,13 @@ export async function addRoomBlock(
          EXISTS (
            SELECT 1 FROM bookings
            WHERE room_id = $1 AND status = 'CONFIRMED'
-             AND check_in < $3 AND check_out > $2
+             AND check_in < $3 AND (check_out > $2 OR (check_in = check_out AND check_out = $2))
              AND assigned_room_numbers ? $4::text
          ) AS assigned,
          (
            COALESCE((SELECT SUM(rooms_count) FROM bookings
-             WHERE room_id = $1 AND status = 'CONFIRMED' AND check_in < $3 AND check_out > $2), 0) +
+             WHERE room_id = $1 AND status = 'CONFIRMED' AND check_in < $3
+               AND (check_out > $2 OR (check_in = check_out AND check_out = $2))), 0) +
            COALESCE((SELECT SUM(rooms_count) FROM booking_holds
              WHERE room_id = $1 AND expires_at > NOW() AND check_in < $3 AND check_out > $2), 0)
          )::int AS reserved,

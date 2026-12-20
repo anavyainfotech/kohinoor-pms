@@ -7,6 +7,7 @@ import { setRoomHousekeepingStatus } from "@/lib/housekeeping";
 import { getDraftBill, issueInvoiceForLockedBooking } from "@/lib/billing";
 import { physicalRoomNumbers } from "@/lib/room-settings";
 import { availableRoomNumbers } from "@/lib/walk-in";
+import { validDay } from "./data";
 
 type ActionState = { error?: string; message?: string };
 
@@ -166,27 +167,69 @@ export async function updateBookingStayAction(
   formData: FormData,
 ): Promise<ActionState> {
   await requireAdmin();
-  const checkIn = String(formData.get("checkIn") ?? "").trim();
-  const checkOut = String(formData.get("checkOut") ?? "").trim();
-  const roomsRaw = String(formData.get("assignedRooms") ?? "").trim();
-
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(checkIn) || !/^\d{4}-\d{2}-\d{2}$/.test(checkOut) || checkOut <= checkIn) {
-    return { error: "Enter valid check-in and check-out dates (check-out after check-in)." };
+  const checkIn = validDay(String(formData.get("checkIn") ?? "").trim());
+  const checkOut = validDay(String(formData.get("checkOut") ?? "").trim());
+  const roomsRaw = String(formData.get("assignedRooms") ?? "");
+  if (!checkIn || !checkOut || checkOut < checkIn) {
+    return { error: "Enter valid check-in and check-out dates." };
   }
-  const nights = Math.round((new Date(checkOut).getTime() - new Date(checkIn).getTime()) / 86_400_000);
-  if (nights < 1 || nights > 365) return { error: "Stay must be between 1 and 365 nights." };
+  const nights = (Date.parse(checkOut) - Date.parse(checkIn)) / 86_400_000;
+  if (nights > 365) return { error: "Stay cannot exceed 365 nights." };
+  const assigned = roomsRaw.split(",").map((room) => room.trim()).filter(Boolean);
 
-  const assignedRooms = roomsRaw
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-
-  await pool().query(
-    `UPDATE public.bookings
-     SET check_in = $2, check_out = $3, nights = $4, assigned_room_numbers = $5
-     WHERE id = $1 AND status = 'CONFIRMED'`,
-    [bookingId, checkIn, checkOut, nights, assignedRooms.length > 0 ? assignedRooms : null],
-  );
+  let client;
+  try {
+    client = await pool().connect();
+    await client.query("BEGIN");
+    // Match the lock order used at check-in and when creating bookings.
+    const { rows: [category] } = await client.query<{ id: string; booking_limit: number | null }>(
+      `SELECT r.id, s.total_rooms AS booking_limit
+       FROM public.bookings b JOIN public.rooms r ON r.id = b.room_id
+       LEFT JOIN public.admin_room_settings s ON s.room_id = r.id
+       WHERE b.id = $1 FOR UPDATE OF r`,
+      [bookingId],
+    );
+    const { rows: [booking] } = await client.query<{
+      room_id: string; rooms_count: number | null; source: string | null;
+    }>(
+      `SELECT room_id, rooms_count, source FROM public.bookings
+       WHERE id = $1 AND status = 'CONFIRMED' FOR UPDATE`,
+      [bookingId],
+    );
+    if (!booking || !category || category.id !== booking.room_id) {
+      await client.query("ROLLBACK");
+      return { error: "This booking is no longer available for editing." };
+    }
+    if (nights === 0 && booking.source !== "WALK_IN") {
+      await client.query("ROLLBACK");
+      return { error: "Same-day checkout is available for walk-in bookings." };
+    }
+    const roomCount = booking.rooms_count ?? 1;
+    const inventory = physicalRoomNumbers(booking.room_id);
+    if (assigned.length > roomCount || new Set(assigned).size !== assigned.length ||
+        assigned.some((room) => !inventory.includes(room))) {
+      await client.query("ROLLBACK");
+      return { error: "Enter distinct room numbers from the booked room category." };
+    }
+    const availability = await availableRoomNumbers(client, booking.room_id, checkIn, checkOut,
+      category.booking_limit, { excludeBookingId: bookingId, assigned });
+    if (availability.count < roomCount || assigned.some((room) => !availability.numbers.includes(room))) {
+      await client.query("ROLLBACK");
+      return { error: "The selected room assignment is unavailable for these dates." };
+    }
+    await client.query(
+      `UPDATE public.bookings SET check_in = $2, check_out = $3, nights = $4, assigned_room_numbers = $5::jsonb
+       WHERE id = $1`,
+      [bookingId, checkIn, checkOut, nights, JSON.stringify(assigned)],
+    );
+    await client.query("COMMIT");
+  } catch (error) {
+    await client?.query("ROLLBACK").catch(() => undefined);
+    console.error("Could not update booking dates or room assignment", error);
+    return { error: "Could not save changes to this booking. Please try again." };
+  } finally {
+    client?.release();
+  }
 
   revalidatePath("/reservations");
   revalidatePath("/");

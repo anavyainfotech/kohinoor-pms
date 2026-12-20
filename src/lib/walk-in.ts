@@ -25,6 +25,10 @@ export async function availableRoomNumbers(
   options: { excludeBookingId?: string; cleanOnly?: boolean; assigned?: string[] } = {},
 ) {
   const inventory = physicalRoomNumbers(category);
+  // Day-use stays occupy the check-in date in date-based inventory.
+  const inventoryEnd = checkIn === checkOut
+    ? new Date(Date.parse(checkOut) + 86_400_000).toISOString().slice(0, 10)
+    : checkOut;
   const { rows: [availability] } = await client.query<{
     blocked: boolean;
     outages: string[];
@@ -48,10 +52,11 @@ export async function availableRoomNumbers(
      ), 0)::int AS holds,
      COALESCE((
        SELECT jsonb_agg(jsonb_build_object('rooms_count', rooms_count, 'assigned_room_numbers', assigned_room_numbers))
-       FROM public.bookings WHERE room_id = $1 AND status = 'CONFIRMED' AND check_in < $3 AND check_out > $2
+       FROM public.bookings WHERE room_id = $1 AND status = 'CONFIRMED' AND check_in < $3
+         AND (check_out > $2 OR (check_in = check_out AND check_out = $2))
          AND ($4::text IS NULL OR id <> $4)
      ), '[]') AS bookings`,
-    [category, checkIn, checkOut, options.excludeBookingId ?? null, options.cleanOnly ?? false],
+    [category, checkIn, inventoryEnd, options.excludeBookingId ?? null, options.cleanOnly ?? false],
   );
 
   const taken = new Set(availability.outages);
@@ -127,7 +132,8 @@ export async function saveWalkIn(input: WalkIn) {
     const nights = (Date.parse(input.checkOut) - Date.parse(input.checkIn)) / 86_400_000;
     const extraGuests = Math.max(0, input.adults + input.children - input.rooms *
       (input.category === "room-single-bed-non-ac" ? 1 : input.category === "room-standard-single-ac" ? 2 : 3));
-    const total = input.nightlyRate * nights * input.rooms + extraGuests * 250 * nights;
+    const chargeableDays = Math.max(1, nights);
+    const total = (input.nightlyRate * input.rooms + extraGuests * 250) * chargeableDays;
     const taxes = input.category.endsWith("-non-ac") ? 0 : Math.round(total * 0.05);
 
     const grandTotal = total + taxes;

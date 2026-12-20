@@ -58,7 +58,8 @@ export async function getReservationCalendar(start: string) {
     WITH stays AS (
       SELECT ${bookingColumns}
       FROM public.bookings
-      WHERE status IN ('CONFIRMED', 'COMPLETED') AND check_in < $2 AND check_out > $1
+      WHERE status IN ('CONFIRMED', 'COMPLETED') AND check_in < $2
+        AND (check_out > $1 OR (check_in = check_out AND check_out = $1))
     ), restrictions AS (
       SELECT id, room_id, NULL::text AS room_number, start_date, end_date
       FROM public.blocked_dates WHERE start_date < $2 AND end_date > $1

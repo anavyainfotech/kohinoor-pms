@@ -17,7 +17,7 @@ function CalendarRow({ row, days, start }: { row: Row; days: string[]; start: st
       <div className={styles.track}>
         {row.entries.sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end)).map((entry) => {
           const first = entry.start <= days[0] ? 0 : days.indexOf(entry.start);
-          const last = entry.end >= end ? WEEK_LENGTH : days.indexOf(entry.end);
+          const last = entry.start === entry.end ? first + 1 : entry.end >= end ? WEEK_LENGTH : days.indexOf(entry.end);
           if (first < 0 || last <= first) return null;
           const freeLane = lanes.findIndex((occupiedUntil) => occupiedUntil <= first);
           const lane = freeLane < 0 ? lanes.length : freeLane;

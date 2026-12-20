@@ -59,7 +59,8 @@ export async function getFrontDesk() {
              COALESCE((
                SELECT SUM(b.rooms_count) FROM public.bookings b
                WHERE b.room_id = r.id AND b.status = 'CONFIRMED'
-                 AND b.check_in <= d.day AND b.check_out > d.day
+                 AND b.check_in <= d.day
+                 AND (b.check_out > d.day OR (b.check_in = d.day AND b.check_out = d.day))
              ), 0) AS reserved,
              COALESCE((
                SELECT SUM(h.rooms_count) FROM public.booking_holds h
@@ -102,7 +103,8 @@ export async function getFrontDesk() {
     day,
     arrivals: bookings.filter((booking) => booking.status === "CONFIRMED" && booking.check_in === day && !booking.arrived_at),
     departures: bookings.filter((booking) => booking.check_out === day),
-    ongoing: bookings.filter((booking) => booking.status === "CONFIRMED" && booking.check_out > day && (booking.check_in < day || Boolean(booking.arrived_at))),
+    ongoing: bookings.filter((booking) => booking.status === "CONFIRMED" && (booking.check_out > day || booking.check_in === booking.check_out) &&
+      (booking.check_in < day || Boolean(booking.arrived_at))),
     availability,
     occupancy: [...occupancy.values()],
   };

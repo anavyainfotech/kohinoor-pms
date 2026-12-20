@@ -14,7 +14,7 @@ function field(form: FormData, name: string) {
 }
 
 function stayIsValid(checkIn: string, checkOut: string) {
-  return Boolean(checkIn && checkOut && checkIn >= hotelToday() && checkOut > checkIn && checkOut <= shiftDay(checkIn, 365));
+  return Boolean(checkIn && checkOut && checkIn >= hotelToday() && checkOut >= checkIn && checkOut <= shiftDay(checkIn, 365));
 }
 
 export async function loadWalkInRooms(category: string, checkIn: string, checkOut: string, cleanOnly = false) {
@@ -47,14 +47,14 @@ export async function createWalkIn(_previous: { error?: string }, form: FormData
     return { error: "Enter a guest name, valid phone number and, if provided, a valid email." };
   }
   if (!stayIsValid(checkIn, checkOut)) {
-    return { error: "Choose a future checkout and a stay of up to 365 nights starting today or later." };
+    return { error: "Check-out must be on or after check-in. Choose a stay of up to 365 nights starting today or later." };
   }
   if (!Number.isInteger(rooms) || rooms < 1 || rooms > inventory.length ||
       !Number.isInteger(adults) || adults < 1 || adults > rooms * 6 ||
       !Number.isInteger(children) || children < 0 || adults + children > rooms * 6 ||
       (preferredRoom && !inventory.includes(preferredRoom)) ||
       !Number.isInteger(nightlyRate) || nightlyRate < 1 || nightlyRate > 100_000) {
-    return { error: "Select a room category and enter valid room, guest and nightly rate counts." };
+    return { error: "Select a room category and enter valid room and guest counts and a valid nightly rate." };
   }
 
   let payment: Parameters<typeof saveWalkIn>[0]["payment"];

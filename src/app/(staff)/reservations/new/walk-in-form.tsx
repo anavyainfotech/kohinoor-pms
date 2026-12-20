@@ -40,8 +40,10 @@ export function WalkInForm({ options, today, tomorrow, arrivalDefault, requestId
   const lookupKey = [category, values.checkIn, values.checkOut, cleanOnly].join("/");
   const currentRooms = roomLookup?.key === lookupKey ? roomLookup : undefined;
 
+  const roomNumbers = currentRooms?.numbers ?? [];
+  const selectedRoomNeedsCheck = Boolean(preferredRoom && !roomNumbers.includes(preferredRoom));
+
   function checkRooms() {
-    setPreferredRoom("");
     startRoomCheck(async () => {
       try {
         const result = await loadWalkInRooms(category, values.checkIn, values.checkOut, cleanOnly);
@@ -102,8 +104,9 @@ export function WalkInForm({ options, today, tomorrow, arrivalDefault, requestId
           <Dropdown name="category" label="Room type" value={category} options={options} disabled={pending}
             placeholder="Select room type" onChange={(value) => {
               setCategory(value);
-              const rate = options.find((option) => option.value === value)?.price;
-              setRate(rate ? String(rate) : "");
+              setPreferredRoom("");
+              const configuredRate = options.find((option) => option.value === value)?.price;
+              setRate(configuredRate == null ? "" : String(configuredRate));
             }} />
         </div>
         <label>Nightly room rate (₹)<input name="nightlyRate" type="number" min={1} max={100000} value={rate} onChange={(event) => setRate(event.target.value)} required /></label>
@@ -111,21 +114,22 @@ export function WalkInForm({ options, today, tomorrow, arrivalDefault, requestId
           <summary className={styles.optionalSummary}>Stay options · {values.checkIn} to {values.checkOut} · {values.rooms} room(s)</summary>
           <div className={styles.optionalFields}>
             <label>Check-in<input {...input("checkIn")} type="date" min={today} required /></label>
-            <label>Check-out<input {...input("checkOut")} type="date" min={tomorrow} required /></label>
+            <label>Check-out<input {...input("checkOut")} type="date" min={values.checkIn || today} required /></label>
             <label>Rooms<input {...input("rooms")} type="number" min={1} max={selected?.capacity ?? 1} required /></label>
             <label>Adults<input {...input("adults")} type="number" min={1} required /></label>
             <label>Children<input {...input("children")} type="number" min={0} required /></label>
             <div className={styles.assignment}>
               <div className={styles.roomField}>
                 <span>Room number (optional)</span>
-                <Dropdown name="preferredRoom" label="Room number" value={currentRooms ? preferredRoom : ""}
-                  options={[{ value: "", label: "Auto-assign" }, ...(currentRooms?.numbers ?? []).map((number) => ({ value: number, label: "Room " + number }))]}
-                  disabled={pending || checkingRooms || !currentRooms?.numbers.length} onChange={setPreferredRoom} />
+                <Dropdown name="preferredRoom" label="Room number" value={preferredRoom}
+                  options={[{ value: "", label: "Auto-assign" }, ...(selectedRoomNeedsCheck ? [preferredRoom, ...roomNumbers] : roomNumbers).map((number) => ({ value: number, label: "Room " + number }))]}
+                  disabled={pending || checkingRooms || (!roomNumbers.length && !preferredRoom)} onChange={setPreferredRoom} />
               </div>
               <button type="button" className={styles.checkRooms} onClick={checkRooms}
-                disabled={!category || !values.checkIn || values.checkOut <= values.checkIn || checkingRooms || pending}>
+                disabled={!category || !values.checkIn || values.checkOut < values.checkIn || checkingRooms || pending}>
                 {checkingRooms ? "Checking..." : "Check available rooms"}
               </button>
+              {selectedRoomNeedsCheck && <small role="status">Selected room will be verified when you save.</small>}
               {currentRooms && <small role="status">{currentRooms.error ?? (currentRooms.count + " available for this stay")}</small>}
             </div>
           </div>

@@ -71,7 +71,7 @@ export async function setPhysicalRoomStatus(category: string, number: string, st
     const { rows: [conflict] } = await client.query<{ assigned: boolean; capacity_conflict: boolean }>(
       `WITH reservations AS (
          SELECT check_in AS starts, check_out AS ends, rooms_count FROM bookings
-         WHERE room_id = $1 AND status = 'CONFIRMED' AND check_out > $3
+         WHERE room_id = $1 AND status = 'CONFIRMED' AND (check_out > $3 OR (check_in = check_out AND check_out = $3))
          UNION ALL
          SELECT check_in, check_out, rooms_count FROM booking_holds
          WHERE room_id = $1 AND expires_at > NOW() AND check_out > $3
@@ -83,11 +83,11 @@ export async function setPhysicalRoomStatus(category: string, number: string, st
          UNION SELECT GREATEST(start_date, $3) FROM other_outages
        )
        SELECT EXISTS (
-         SELECT 1 FROM bookings WHERE status = 'CONFIRMED' AND check_out > $3 AND assigned_room_numbers ? $2::text
+         SELECT 1 FROM bookings WHERE status = 'CONFIRMED' AND (check_out > $3 OR (check_in = check_out AND check_out = $3)) AND assigned_room_numbers ? $2::text
        ) AS assigned,
        EXISTS (
          SELECT 1 FROM dates d
-         WHERE (SELECT COALESCE(SUM(rooms_count), 0) FROM reservations WHERE starts <= d.day AND ends > d.day)
+         WHERE (SELECT COALESCE(SUM(rooms_count), 0) FROM reservations WHERE starts <= d.day AND (ends > d.day OR (starts = ends AND ends = d.day)))
            > $5::int - (SELECT COUNT(DISTINCT room_number) FROM other_outages WHERE start_date <= d.day AND end_date > d.day)
        ) AS capacity_conflict`,
       [category, number, today, inventory, inventory.length - 1],
