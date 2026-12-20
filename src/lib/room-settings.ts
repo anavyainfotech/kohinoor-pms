@@ -4,9 +4,9 @@ import { accounts } from "./accounts";
 // Matches the website's active room-inventory and room-pricing modules.
 // The legacy room descriptions in PostgreSQL contain older room allocations.
 const bookableRooms: Record<string, { numbers: readonly string[]; rate: number }> = {
-  "room-super-deluxe-ac": { numbers: ["112", "114"], rate: 2499 },
-  "room-deluxe-double-ac": { numbers: ["109", "110", "111"], rate: 1799 },
-  "room-standard-double-ac": { numbers: ["101", "113", "204", "208"], rate: 1499 },
+  "room-super-deluxe-ac": { numbers: ["109", "112"], rate: 2499 },
+  "room-deluxe-double-ac": { numbers: ["110", "111"], rate: 1799 },
+  "room-standard-double-ac": { numbers: ["101", "113", "114", "204", "208"], rate: 1499 },
   "room-standard-single-ac": { numbers: ["103", "115", "207"], rate: 1199 },
   "room-double-bed-non-ac": { numbers: ["102", "104", "108", "205", "210"], rate: 999 },
   "room-single-bed-non-ac": { numbers: ["105", "106", "107", "203", "209"], rate: 599 },
@@ -67,7 +67,9 @@ export async function getRoomSettings() {
         id: row.id,
         title: row.title,
         price: row.override_price ?? config?.rate ?? row.price,
-        bookingLimit: row.override_total_rooms ?? config?.numbers.length ?? row.total_rooms,
+        bookingLimit: config
+          ? Math.min(row.override_total_rooms ?? config.numbers.length, config.numbers.length)
+          : row.override_total_rooms ?? row.total_rooms,
         listed: row.is_listed,
         roomNumbers: config?.numbers ?? [],
       };
