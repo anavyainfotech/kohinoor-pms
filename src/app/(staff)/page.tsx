@@ -158,11 +158,11 @@ export default async function FrontDesk({ searchParams }: {
         <BookingList id="ongoing" title="Ongoing stays" empty="No ongoing bookings for today." bookings={desk.ongoing} actionLabel="Manage" />
       </div>
       {showNew && (
-        <BookingOverlay title="New walk-in booking" closeHref="/" drawer>
+        <BookingOverlay title="New walk-in booking" closeHref="/">
           <WalkInContent today={hotelToday()} cancelHref="/" returnTo="desk" />
         </BookingOverlay>
       )}
-      {detailId && <BookingDetailsOverlay drawer key={detailId + (params.checkIn === "1" ? "-check-in" : "")} booking={booking} kyc={kyc} openCheckIn={params.checkIn === "1"}
+      {detailId && <BookingDetailsOverlay key={detailId + (params.checkIn === "1" ? "-check-in" : "")} booking={booking} kyc={kyc} openCheckIn={params.checkIn === "1"}
         billHref={`/?bill=${encodeURIComponent(detailId)}&returnToBooking=1`} closeHref="/" />}
       {bookingId && <DraftBillModal key={"bill-" + bookingId} bill={bill}
         closeHref={params.returnToBooking === "1" ? `/?booking=${encodeURIComponent(bookingId)}` : "/"} />}
