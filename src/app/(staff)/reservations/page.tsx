@@ -52,19 +52,19 @@ export default async function Reservations({ searchParams }: {
         <p role="alert">Room calendar could not be loaded. Refresh to retry.</p>
       )}
       {showNew && (
-        <LoadingDialog key="new" title="New walk-in booking" closeHref={calendarHref}>
+        <LoadingDialog key="new">
           <BookingOverlay title="New walk-in booking" closeHref={calendarHref}>
             <WalkInContent today={today} cancelHref={calendarHref} />
           </BookingOverlay>
         </LoadingDialog>
       )}
       {bookingData && (
-        <LoadingDialog key={bookingId} title="Booking details" closeHref={calendarHref}>
+        <LoadingDialog key={bookingId}>
           <BookingDialogContent data={bookingData} billHref={bookingHref + "&bill=1"} closeHref={calendarHref} />
         </LoadingDialog>
       )}
       {billData && (
-        <LoadingDialog key={"bill-" + bookingId} title="Bill" closeHref={bookingHref}>
+        <LoadingDialog key={"bill-" + bookingId}>
           <BillDialogContent data={billData} closeHref={bookingHref} />
         </LoadingDialog>
       )}

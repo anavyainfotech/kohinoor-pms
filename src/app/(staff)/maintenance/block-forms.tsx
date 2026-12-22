@@ -56,7 +56,7 @@ export function BlockForm({ rooms }: { rooms: RoomSetting[] }) {
       <label>Reopen date<input type="date" name="end" required /></label>
       <label>Reason (optional)<input type="text" name="reason" maxLength={200} /></label>
       <div className={styles.blockActions}>
-        <button className="button" type="submit" disabled={pending || !roomId} aria-busy={pending}>{pending ? "Blocking…" : "Block dates"}</button>
+        <button className="button" type="submit" disabled={pending || !roomId} aria-busy={pending}>Block dates</button>
         <Feedback state={state} />
       </div>
     </form>
@@ -71,7 +71,7 @@ export function RemoveBlock({ id, physical }: { id: string; physical: boolean })
     <form action={action}>
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="kind" value={physical ? "outage" : "category"} />
-      <button className={styles.remove} type="submit" disabled={pending} aria-busy={pending}>{pending ? "Removing…" : "Remove block"}</button>
+      <button className={styles.remove} type="submit" disabled={pending} aria-busy={pending}>Remove block</button>
       <Feedback state={state} />
     </form>
   );

@@ -127,7 +127,7 @@ export function WalkInForm({ options, today, tomorrow, arrivalDefault, requestId
               </div>
               <button type="button" className={styles.checkRooms} onClick={checkRooms}
                 disabled={!category || !values.checkIn || values.checkOut < values.checkIn || checkingRooms || pending} aria-busy={checkingRooms}>
-                {checkingRooms ? "Checking..." : "Check available rooms"}
+                Check available rooms
               </button>
               {selectedRoomNeedsCheck && <small role="status">Selected room will be verified when you save.</small>}
               {currentRooms && <small role="status">{currentRooms.error ?? (currentRooms.count + " available for this stay")}</small>}
@@ -172,7 +172,7 @@ export function WalkInForm({ options, today, tomorrow, arrivalDefault, requestId
       )}
       {state.error && <p role="alert" className={styles.error}>{state.error}</p>}
       <div className={styles.actions}>
-        <button className="button" type="submit" disabled={pending || !category || (paid && !paymentMode)} aria-busy={pending}>{pending ? "Saving…" : "Save walk-in booking"}</button>
+        <button className="button" type="submit" disabled={pending || !category || (paid && !paymentMode)} aria-busy={pending}>Save walk-in booking</button>
         <Link href={cancelHref} scroll={false} replace>Cancel</Link>
       </div>
     </form>

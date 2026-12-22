@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { LoadingIndicator } from "@/components/loading-indicator";
 import { useLoadingNavigation } from "@/components/use-loading-navigation";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -29,6 +28,7 @@ export function MonthPicker({ month }: { month: string }) {
   return (
     <details
       ref={dropdown}
+      aria-busy={pending}
       className={styles.datePicker}
       onKeyDown={(event) => {
         if (event.key === "Escape" && dropdown.current?.open) {
@@ -41,7 +41,7 @@ export function MonthPicker({ month }: { month: string }) {
       <summary ref={trigger} className={styles.dateTrigger} aria-label={"Month " + monthLabel.format(activeDate)}>
         <CalendarDays size={16} aria-hidden="true" />
         {monthLabel.format(activeDate)}
-        {pending ? <LoadingIndicator label="Loading month…" inline /> : <ChevronDown size={14} aria-hidden="true" />}
+        <ChevronDown size={14} aria-hidden="true" />
       </summary>
       <div className={styles.datePopover} aria-label="Choose a month">
         <div className={styles.monthHeading}>

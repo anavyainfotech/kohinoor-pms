@@ -51,7 +51,7 @@ export function BillingSettingsForm({ settings, gstinIssue }: { settings: Billin
       </fieldset>
       {gstinIssue && <p className={styles.notice}>The saved GSTIN failed its check-digit validation. Verify it against the registration certificate before issuing invoices.</p>}
       <Feedback state={state} />
-      <button className={"button " + styles.button} type="submit" disabled={pending} aria-busy={pending}>{pending ? "Saving…" : "Save billing settings"}</button>
+      <button className={"button " + styles.button} type="submit" disabled={pending} aria-busy={pending}>Save billing settings</button>
     </form>
   );
 }
@@ -79,7 +79,7 @@ export function RecipientForm({ bookingId, recipient }: { bookingId: string; rec
       </fieldset>
       <Feedback state={state} />
       <div className={styles.formActions}>
-        <button className={"button " + styles.button} type="submit" disabled={pending} aria-busy={pending}>{pending ? "Saving…" : "Save billing details"}</button>
+        <button className={"button " + styles.button} type="submit" disabled={pending} aria-busy={pending}>Save billing details</button>
         <button type="button" className={styles.textButton} onClick={() => setOpen(false)}>Cancel</button>
       </div>
     </form>
@@ -123,7 +123,7 @@ export function ExtraChargeForm({ bookingId, firstChargeId }: { bookingId: strin
       </fieldset>
       <Feedback state={state} />
       <div className={styles.formActions}>
-        <button className={"button " + styles.button} type="submit" disabled={pending} aria-busy={pending}>{pending ? "Adding…" : "Add charge"}</button>
+        <button className={"button " + styles.button} type="submit" disabled={pending} aria-busy={pending}>Add charge</button>
         <button type="button" className={styles.textButton} onClick={() => setOpen(false)}>Cancel</button>
       </div>
     </form>
@@ -140,7 +140,7 @@ export function FinalizeBillForm({ bookingId, revision, blocked }: { bookingId: 
     <form action={action} className={styles.form}>
       <p>Finalizing assigns an invoice number and locks the charges and tax breakdown.</p>
       <Feedback state={state} toast={false} />
-      <button className={"button " + styles.button} type="submit" disabled={pending || blocked} aria-busy={pending}>{pending ? "Finalizing…" : "Finalize Invoice"}</button>
+      <button className={"button " + styles.button} type="submit" disabled={pending || blocked} aria-busy={pending}>Finalize Invoice</button>
     </form>
   );
 }
@@ -156,7 +156,7 @@ export function RemoveCharge({ bookingId, chargeId, description }: {
   return (
     <form action={action}>
       <button className={styles.remove} type="submit" disabled={pending} aria-label={"Remove " + description} aria-busy={pending}>
-        {pending ? "Removing…" : "Remove"}
+        Remove
       </button>
       <Feedback state={state} toast={false} />
     </form>

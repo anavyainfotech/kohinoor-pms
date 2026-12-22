@@ -44,7 +44,7 @@ export function PhysicalRoomCard({ room }: { room: PhysicalRoom }) {
           disabled={pending}
         />
         <button className="button" disabled={pending || selected === room.status} type="submit" aria-busy={pending}>
-          {pending ? "Saving…" : "Save"}
+          Save
         </button>
       </form>
       {state.error && <p className={styles.error} role="alert">{state.error}</p>}

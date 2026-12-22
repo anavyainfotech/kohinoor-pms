@@ -46,7 +46,7 @@ export default async function BillingPage({ searchParams }: {
         </>
       )}
       {billData && (
-        <LoadingDialog key={bookingId} title="Bill" closeHref="/billing">
+        <LoadingDialog key={bookingId}>
           <BillDialogContent data={billData} closeHref="/billing" />
         </LoadingDialog>
       )}

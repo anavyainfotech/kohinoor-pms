@@ -2,7 +2,6 @@
 
 import { Bot, Send, Sparkles, Trash2, X } from "lucide-react";
 import { useState } from "react";
-import { LoadingIndicator } from "./loading-indicator";
 
 type ChatMessage = {
   role: "user" | "assistant";
@@ -137,11 +136,6 @@ export function PmsAssistant() {
                   {msg.content}
                 </div>
               ))}
-              {loading && (
-                <div className="mr-auto w-fit rounded-2xl bg-stone-100 px-3.5 py-2.5 text-xs text-stone-500">
-                  <LoadingIndicator label="Thinking…" inline />
-                </div>
-              )}
             </div>
 
             <form
@@ -169,6 +163,7 @@ export function PmsAssistant() {
                 <button
                   type="submit"
                   disabled={loading || !input.trim()}
+                  aria-busy={loading}
                   aria-label="Send message"
                   className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--pms-blue)] text-white disabled:opacity-40 cursor-pointer"
                 >

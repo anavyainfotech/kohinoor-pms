@@ -1,6 +1,5 @@
 "use client";
 
-import { LoaderCircle } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { PasswordField } from "./password-field";
@@ -49,8 +48,7 @@ export function LoginForm() {
       <Link className={styles.textLink} href="/forgot-password">Forgot password?</Link>
       {error && <p className={styles.error} role="alert">{error}</p>}
       <button className={"button " + styles.signInButton} type="submit" disabled={pending} aria-busy={pending}>
-        {pending && <LoaderCircle className={styles.spinner} size={17} aria-hidden="true" />}
-        {pending ? "Signing in…" : "Sign in"}
+        Sign in
       </button>
     </form>
   );

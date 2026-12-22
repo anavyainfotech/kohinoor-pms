@@ -25,7 +25,7 @@ export function RecoveryForm({ token }: { token?: string }) {
         </label>
       )}
       <button className="button" type="submit" disabled={pending} aria-busy={pending}>
-        {resetting ? (pending ? "Updating password…" : "Set new password") : (pending ? "Sending…" : "Send reset link")}
+        {resetting ? "Set new password" : "Send reset link"}
       </button>
       {status && <p role="status">{status}</p>}
       <Link className={styles.textLink} href={resetting ? "/forgot-password" : "/login"}>

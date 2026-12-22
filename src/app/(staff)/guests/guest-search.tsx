@@ -15,7 +15,7 @@ export function GuestSearch({ query }: { query: string }) {
     }}>
       <input name="q" type="search" defaultValue={query} placeholder="Search name, phone, or email" aria-label="Search guests" />
       <button type="submit" className={"button " + styles.button} aria-busy={pending} disabled={pending}>
-        {pending ? "Searching…" : "Search"}
+        Search
       </button>
       {query && <Link className={styles.link} href="/guests">Clear<LinkPending /></Link>}
     </form>

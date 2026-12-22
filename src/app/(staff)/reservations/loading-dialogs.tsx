@@ -1,20 +1,13 @@
 import { Suspense, type ReactNode } from "react";
-import { LoadingIndicator } from "@/components/loading-indicator";
 import { getDraftBill } from "@/lib/billing";
 import { getGuestKyc } from "@/lib/kyc";
 import { DraftBillModal } from "../billing/draft-bill-modal";
 import { BookingDetailsOverlay } from "./booking-detail-content";
-import { BookingOverlay } from "./booking-overlay";
 import { getBookingDetails } from "./data";
-import styles from "./booking-overlay.module.css";
 
-export function LoadingDialog({ title, closeHref, children }: { title: string; closeHref: string; children: ReactNode }) {
+export function LoadingDialog({ children }: { children: ReactNode }) {
   return (
-    <Suspense fallback={
-      <BookingOverlay title={title} closeHref={closeHref} className={styles.loadingModal}>
-        <LoadingIndicator label={`Loading ${title.toLowerCase()}…`} />
-      </BookingOverlay>
-    }>
+    <Suspense fallback={<span data-pms-pending aria-hidden="true" />}>
       {children}
     </Suspense>
   );

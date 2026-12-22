@@ -28,6 +28,6 @@ export function ReportDownload({ href, className }: { href: string; className?: 
   }
 
   return <button type="button" className={className} onClick={download} disabled={pending} aria-busy={pending}>
-    {pending ? "Preparing Excel…" : "Download Excel"}
+    Download Excel
   </button>;
 }

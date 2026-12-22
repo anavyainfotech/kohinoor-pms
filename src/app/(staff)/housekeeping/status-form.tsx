@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState } from "react";
-import { LoadingIndicator } from "@/components/loading-indicator";
 import { useActionToast } from "@/components/action-toast";
 import type { HousekeepingRoom, HousekeepingStatus } from "@/lib/housekeeping";
 import { updateHousekeepingStatus } from "./actions";
@@ -18,7 +17,7 @@ export function HousekeepingStatusForm({ room }: { room: HousekeepingRoom }) {
   useActionToast(state);
 
   return (
-    <form action={submit} className={styles.actions}>
+    <form action={submit} className={styles.actions} aria-busy={pending}>
       <input type="hidden" name="roomId" value={room.room_id} />
       <input type="hidden" name="roomNumber" value={room.room_number} />
       {statuses.map(({ label, value }) => (
@@ -28,7 +27,6 @@ export function HousekeepingStatusForm({ room }: { room: HousekeepingRoom }) {
           {value === "DIRTY" && room.auto_clean_pending ? "Keep dirty" : label}
         </button>
       ))}
-      {pending && <LoadingIndicator label="Updating room…" inline />}
       {state.error && <small role="alert">{state.error}</small>}
     </form>
   );

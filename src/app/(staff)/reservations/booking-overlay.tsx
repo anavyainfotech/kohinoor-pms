@@ -38,9 +38,9 @@ export function BookingOverlay({ title, closeHref, drawer = false, actions, foot
           <h2 id="booking-overlay-title">{title}</h2>
           <div className={styles.headerActions}>
             {actions}
-            <button type="button" className={styles.close} aria-label={closing ? "Closing" : "Close"}
+            <button type="button" className={styles.close} aria-label="Close"
               aria-busy={closing} disabled={closing} onClick={close}>
-              {!closing && <X size={20} aria-hidden="true" />}
+              <X size={20} aria-hidden="true" />
             </button>
           </div>
         </div>

@@ -186,20 +186,20 @@ export default async function FrontDesk({ searchParams }: {
       )}
 
       {showNew && (
-        <LoadingDialog title="New walk-in booking" closeHref="/">
+        <LoadingDialog>
           <BookingOverlay title="New walk-in booking" closeHref="/">
             <WalkInContent today={hotelToday()} cancelHref="/" returnTo="desk" />
           </BookingOverlay>
         </LoadingDialog>
       )}
       {bookingData && (
-        <LoadingDialog key={detailId + (params.checkIn === "1" ? "-check-in" : "")} title="Booking details" closeHref={viewHref}>
+        <LoadingDialog key={detailId + (params.checkIn === "1" ? "-check-in" : "")}>
           <BookingDialogContent data={bookingData} openCheckIn={params.checkIn === "1"}
             billHref={`${detailHref}bill=${encodeURIComponent(detailId)}&returnToBooking=1`} closeHref={viewHref} />
         </LoadingDialog>
       )}
       {billData && (
-        <LoadingDialog key={"bill-" + bookingId} title="Bill" closeHref={billCloseHref}>
+        <LoadingDialog key={"bill-" + bookingId}>
           <BillDialogContent data={billData} closeHref={billCloseHref} />
         </LoadingDialog>
       )}

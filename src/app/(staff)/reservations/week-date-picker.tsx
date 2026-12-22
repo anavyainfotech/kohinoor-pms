@@ -1,7 +1,6 @@
 ﻿"use client";
 
 import Link from "next/link";
-import { LoadingIndicator } from "@/components/loading-indicator";
 import { useLoadingNavigation } from "@/components/use-loading-navigation";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -42,7 +41,8 @@ export function WeekDatePicker({ start, today, first, last }: {
   }
 
   return (
-    <details ref={dropdown} className={styles.datePicker} onKeyDown={(event) => {
+    <details ref={dropdown}
+      aria-busy={pending} className={styles.datePicker} onKeyDown={(event) => {
       if (event.key === "Escape" && dropdown.current?.open) {
         event.preventDefault();
         dropdown.current.open = false;
@@ -52,7 +52,7 @@ export function WeekDatePicker({ start, today, first, last }: {
       <summary ref={trigger} className={styles.dateTrigger} aria-label={"Week starting " + shortDate.format(new Date(start))}>
         <CalendarDays size={16} aria-hidden="true" />
         {shortDate.format(new Date(start))}
-        {pending ? <LoadingIndicator label="Loading week…" inline /> : <ChevronDown size={14} aria-hidden="true" />}
+        <ChevronDown size={14} aria-hidden="true" />
       </summary>
       <div className={styles.datePopover} aria-label="Choose a week start date">
         <div className={styles.monthHeading}>

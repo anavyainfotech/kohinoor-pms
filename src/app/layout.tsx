@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { LoadingOverlay } from "@/components/loading-overlay";
 import "@fontsource/poppins/latin-400.css";
 import "@fontsource/poppins/latin-500.css";
 import "@fontsource/poppins/latin-600.css";
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>{children}<LoadingOverlay /></body>
     </html>
   );
 }
