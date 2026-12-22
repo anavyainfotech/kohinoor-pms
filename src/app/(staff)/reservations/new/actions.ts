@@ -14,7 +14,7 @@ function field(form: FormData, name: string) {
 }
 
 function stayIsValid(checkIn: string, checkOut: string) {
-  return Boolean(checkIn && checkOut && checkIn >= hotelToday() && checkOut >= checkIn && checkOut <= shiftDay(checkIn, 365));
+  return Boolean(checkIn && checkOut && checkOut >= checkIn && checkOut <= shiftDay(checkIn, 365));
 }
 
 export async function loadWalkInRooms(category: string, checkIn: string, checkOut: string, cleanOnly = false) {
@@ -47,7 +47,7 @@ export async function createWalkIn(_previous: { error?: string }, form: FormData
     return { error: "Enter a guest name, valid phone number and, if provided, a valid email." };
   }
   if (!stayIsValid(checkIn, checkOut)) {
-    return { error: "Check-out must be on or after check-in. Choose a stay of up to 365 nights starting today or later." };
+    return { error: "Check-out must be on or after check-in. Choose a stay of up to 365 nights." };
   }
   if (!Number.isInteger(rooms) || rooms < 1 || rooms > inventory.length ||
       !Number.isInteger(adults) || adults < 1 || adults > rooms * 6 ||
@@ -75,11 +75,11 @@ export async function createWalkIn(_previous: { error?: string }, form: FormData
     const address = field(form, "guestAddress");
     const localTime = field(form, "arrivalTime");
     const time = Date.parse(localTime + "+05:30");
-    if (checkIn !== hotelToday() || !localTime.startsWith(checkIn + "T") ||
+    if (checkIn > hotelToday() || !localTime.startsWith(checkIn + "T") ||
         !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(localTime) ||
         !Number.isFinite(time) || time > Date.now() || !address || address.length > 500 ||
         form.get("idVerified") !== "on") {
-      return { error: "For check-in now, enter the guest address and today's actual arrival time, and confirm ID verification." };
+      return { error: "Enter the guest address and actual arrival time on the check-in date, and confirm ID verification." };
     }
     arrival = { address, time: new Date(time).toISOString() };
   }

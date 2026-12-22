@@ -35,8 +35,8 @@ export function WalkInForm({ options, today, tomorrow, arrivalDefault, requestId
   const [roomLookup, setRoomLookup] = useState<{ key: string; numbers: string[]; count: number; error?: string }>();
   const [preferredRoom, setPreferredRoom] = useState("");
   const [checkingRooms, startRoomCheck] = useTransition();
-  const canCheckIn = values.checkIn === today;
-  const cleanOnly = canCheckIn && checkInNow;
+  const canCheckIn = Boolean(values.checkIn) && values.checkIn <= today;
+  const cleanOnly = values.checkIn === today && checkInNow;
   const lookupKey = [category, values.checkIn, values.checkOut, cleanOnly].join("/");
   const currentRooms = roomLookup?.key === lookupKey ? roomLookup : undefined;
 
@@ -59,7 +59,11 @@ export function WalkInForm({ options, today, tomorrow, arrivalDefault, requestId
       value: values[name],
       onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
         const value = event.currentTarget.value;
-        setValues((current) => ({ ...current, [name]: value }));
+        setValues((current) => ({
+          ...current,
+          [name]: value,
+          ...(name === "checkIn" ? { arrivalTime: value === today ? arrivalDefault : "" } : {}),
+        }));
       },
     };
   }
@@ -113,7 +117,7 @@ export function WalkInForm({ options, today, tomorrow, arrivalDefault, requestId
         <details className={styles.fullWidth} onInvalidCapture={(event) => { event.currentTarget.open = true; }}>
           <summary className={styles.optionalSummary}>Stay options · {values.checkIn} to {values.checkOut} · {values.rooms} room(s)</summary>
           <div className={styles.optionalFields}>
-            <label>Check-in<input {...input("checkIn")} type="date" min={today} required /></label>
+            <label>Check-in<input {...input("checkIn")} type="date" required /></label>
             <label>Check-out<input {...input("checkOut")} type="date" min={values.checkIn || today} required /></label>
             <label>Rooms<input {...input("rooms")} type="number" min={1} max={selected?.capacity ?? 1} required /></label>
             <label>Adults<input {...input("adults")} type="number" min={1} required /></label>
@@ -157,11 +161,11 @@ export function WalkInForm({ options, today, tomorrow, arrivalDefault, requestId
         <fieldset disabled={pending} className={styles.fields}>
           <legend>Check-in</legend>
           <label className={styles.checkbox + " " + styles.fullWidth}>
-            <input name="checkInNow" type="checkbox" checked={checkInNow} onChange={(event) => setCheckInNow(event.target.checked)} />Check in now
+            <input name="checkInNow" type="checkbox" checked={checkInNow} onChange={(event) => setCheckInNow(event.target.checked)} />{values.checkIn < today ? "Record past check-in" : "Check in now"}
           </label>
           {checkInNow && (
             <>
-              <label>Arrival time (IST)<input {...input("arrivalTime")} type="datetime-local" min={today + "T00:00"} required /></label>
+              <label>Arrival time (IST)<input {...input("arrivalTime")} type="datetime-local" min={values.checkIn + "T00:00"} max={values.checkIn + "T23:59"} required /></label>
               <label className={styles.checkbox}><input name="idVerified" type="checkbox" checked={idVerified}
                 onChange={(event) => setIdVerified(event.target.checked)} required />Guest ID verified</label>
               <label className={styles.fullWidth}>Guest address<textarea name="guestAddress" value={address} rows={2}

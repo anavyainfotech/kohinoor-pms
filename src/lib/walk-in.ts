@@ -45,7 +45,7 @@ export async function availableRoomNumbers(
      ) AS outages,
      ARRAY(
        SELECT room_number FROM public.pms_housekeeping_status
-       WHERE $5::boolean AND room_id = $1 AND status <> 'CLEAN' AND NOT ${autoCleanDueSql}
+       WHERE $5::boolean AND NOT ($2::text::date < (NOW() AT TIME ZONE 'Asia/Kolkata')::date) AND room_id = $1 AND status <> 'CLEAN' AND NOT ${autoCleanDueSql}
      ) AS unclean,
      COALESCE((
        SELECT SUM(rooms_count) FROM public.booking_holds
@@ -53,7 +53,8 @@ export async function availableRoomNumbers(
      ), 0)::int AS holds,
      COALESCE((
        SELECT jsonb_agg(jsonb_build_object('rooms_count', rooms_count, 'assigned_room_numbers', assigned_room_numbers))
-       FROM public.bookings WHERE room_id = $1 AND status = 'CONFIRMED' AND check_in < $3
+       FROM public.bookings WHERE room_id = $1 AND check_in < $3
+         AND (status = 'CONFIRMED' OR (status = 'COMPLETED' AND $2::text::date < (NOW() AT TIME ZONE 'Asia/Kolkata')::date))
          AND (check_out > $2 OR (check_in = check_out AND check_out = $2))
          AND ($4::text IS NULL OR id <> $4)
      ), '[]') AS bookings`,
