@@ -127,6 +127,9 @@
   width: min(100%, 23mm);
   height: auto;
 }
+.taxInvoiceLogo {
+  filter: brightness(.55);
+}
 .printLabel {
   font-size: .72rem;
   font-weight: 700;

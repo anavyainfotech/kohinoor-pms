@@ -125,7 +125,7 @@ function PrintableBill({ bill }: { bill: DraftBill }) {
             height={682}
             unoptimized
             loading="eager"
-            className={styles.printHeaderLogo}
+            className={bill.invoice ? `${styles.printHeaderLogo} ${styles.taxInvoiceLogo}` : styles.printHeaderLogo}
           />
           <p className={styles.printHotelName}>{hotelName}</p>
         </div>
@@ -138,7 +138,7 @@ function PrintableBill({ bill }: { bill: DraftBill }) {
           <p className={styles.printMetaText}>Phone No.: 06189223608 | Mob No.: 9546490781</p>
         </div>
         <div className={styles.printMetaRight}>
-          <h1 className={styles.printTitle}>{bill.invoice ? "INVOICE" : "DRAFT BILL"}</h1>
+          <h1 className={styles.printTitle}>{bill.invoice ? "TAX INVOICE" : "DRAFT BILL"}</h1>
           {bill.invoice && <p className={styles.printMetaText}>Invoice No. {bill.invoice.number}</p>}
         </div>
       </header>
@@ -173,6 +173,9 @@ function PrintableBill({ bill }: { bill: DraftBill }) {
             <tr>
               <td>
                 {bill.booking.room_title || "Room stay"}
+                {bill.invoice && Boolean(bill.assignedRoomNumbers?.length) && (
+                  <> · Room No. {bill.assignedRoomNumbers?.join(", ")}</>
+                )}
               </td>
               <td className={styles.printNum}>{nights}</td>
               <td className={styles.printNum}>{money(roomUnitPrice)}</td>
@@ -269,7 +272,7 @@ function BillPaymentHistory({ bill }: { bill: DraftBill }) {
 export function DraftBillModal({ bill, closeHref }: { bill: DraftBill | null; closeHref: string }) {
   const canIssuePastInvoice = bill?.editable && bill.booking.status === "COMPLETED";
   return (
-    <BookingOverlay title={bill?.invoice ? "Invoice " + bill.invoice.number : "Draft bill"} closeHref={closeHref}
+    <BookingOverlay title={bill?.invoice ? "TAX INVOICE " + bill.invoice.number : "Draft bill"} closeHref={closeHref}
       className={overlayStyles.workflowModal}
       actions={bill && <PrintBill label={bill.invoice ? "Print Invoice" : "Print Draft Bill"}><PrintableBill bill={bill} /></PrintBill>}
       footer={bill && (canIssuePastInvoice || bill.canCheckOut) && (

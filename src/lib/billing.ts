@@ -21,6 +21,7 @@ type DraftBooking = {
   booking_number: string;
   guest_name: string;
   room_title: string;
+  assigned_room_numbers?: string[] | null;
   rooms_count: number | null;
   nights: number;
   check_in: string;
@@ -176,7 +177,7 @@ export async function getDraftBill(bookingId: string, db: Pick<PoolClient, "quer
             CASE WHEN i.booking_id IS NOT NULL THEN jsonb_build_object('number', i.invoice_number, 'issuedAt', i.issued_at) END AS invoice,
             i.snapshot
      FROM (
-       SELECT b.id, b.booking_number, b.guest_name, b.room_title, b.rooms_count, b.nights, b.check_in, b.check_out,
+       SELECT b.id, b.booking_number, b.guest_name, b.room_title, b.assigned_room_numbers, b.rooms_count, b.nights, b.check_in, b.check_out,
               b.status, b.room_price AS nightly_rate, b.total_amount, b.grand_total,
               b.payment_method, b.payment_status, d.payment_amount::text AS collected, d.arrived_at
        FROM public.bookings b LEFT JOIN public.pms_walk_in_details d ON d.booking_id = b.id
@@ -199,6 +200,9 @@ export async function getDraftBill(bookingId: string, db: Pick<PoolClient, "quer
   const collectionLimit = record.invoice && !upiBooking ? settlementTarget : Math.max(bookedTotal, bill.total ?? 0);
   return {
     ...bill, received, balance: bill.total === null ? null : bill.total - received,
+    assignedRoomNumbers: bill.booking.assigned_room_numbers === undefined
+      ? record.booking.assigned_room_numbers
+      : bill.booking.assigned_room_numbers,
     snapshot: bill, revision, invoice: record.invoice, editable, finalizeError: editable ? invoiceBlocker(bill) : null,
     payments, openingAmount, settlementTarget,
     checkoutBalance: Math.max(0, Math.max(settlementTarget, bill.total ?? 0) - received),
