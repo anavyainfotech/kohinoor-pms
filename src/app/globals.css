@@ -190,6 +190,7 @@ p { color: #525252; margin-top: 6px; font-size: .9rem; }
 .pms-loading-overlay {
   inset: 0;
   margin: auto;
+  overflow: visible;
   border: 0;
   padding: 0;
   background: transparent;
