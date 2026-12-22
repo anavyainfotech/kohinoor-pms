@@ -190,15 +190,21 @@ p { color: #525252; margin-top: 6px; font-size: .9rem; }
 .pms-loading-overlay {
   inset: 0;
   margin: auto;
-  border: 1px solid var(--pms-blue-border);
-  border-radius: 12px;
-  padding: 16px 24px;
-  background: white;
-  box-shadow: 0 10px 35px rgb(21 39 73 / .14);
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--pms-blue);
+  line-height: 0;
+}
+
+.pms-loading-overlay .pms-spinner {
+  width: 32px;
+  height: 32px;
+  border-width: 2.5px;
 }
 
 .pms-loading-overlay::backdrop {
-  background: rgb(255 255 255 / .28);
+  background: transparent;
   backdrop-filter: blur(3px);
 }
 

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { LoadingIndicator } from "./loading-indicator";
 
 export function LoadingOverlay() {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -38,7 +37,7 @@ export function LoadingOverlay() {
 
   return (
     <dialog ref={dialog} className="pms-loading-overlay" aria-label="Loading" onCancel={(event) => event.preventDefault()}>
-      <LoadingIndicator inline />
+      <span className="pms-spinner" aria-hidden="true" />
     </dialog>
   );
 }
