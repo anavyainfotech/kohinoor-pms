@@ -34,6 +34,9 @@ type DraftBooking = {
   payment_status: string | null;
   collected: string | null;
   arrived_at?: string | null;
+  checked_out_at?: string | null;
+  check_in_time?: string | null;
+  check_out_time?: string | null;
 };
 
 type Tax = { cgst: number; sgst: number; total: number };
@@ -179,7 +182,8 @@ export async function getDraftBill(bookingId: string, db: Pick<PoolClient, "quer
      FROM (
        SELECT b.id, b.booking_number, b.guest_name, b.room_title, b.assigned_room_numbers, b.rooms_count, b.nights, b.check_in, b.check_out,
               b.status, b.room_price AS nightly_rate, b.total_amount, b.grand_total,
-              b.payment_method, b.payment_status, d.payment_amount::text AS collected, d.arrived_at
+              b.payment_method, b.payment_status, d.payment_amount::text AS collected, d.arrived_at,
+              LEFT(d.check_in_time::text, 5) AS check_in_time, LEFT(d.check_out_time::text, 5) AS check_out_time
        FROM public.bookings b LEFT JOIN public.pms_walk_in_details d ON d.booking_id = b.id
        WHERE b.id = $1
      ) bill_booking
@@ -349,6 +353,7 @@ export async function issueInvoiceForLockedBooking(
   client: PoolClient,
   bill: NonNullable<Awaited<ReturnType<typeof getDraftBill>>>,
   issuedBy: string,
+  { checkingOut = false } = {},
 ) {
   if (bill.invoice) return { number: bill.invoice.number };
   if (!bill.editable) return { error: "This booking cannot be invoiced." };
@@ -369,10 +374,13 @@ export async function issueInvoiceForLockedBooking(
     [clock.financial_year, bill.settings.invoice_prefix],
   );
   const number = bill.settings.invoice_prefix + "-" + String(sequence.last_number).padStart(6, "0");
+  const snapshot = checkingOut
+    ? { ...bill.snapshot, booking: { ...bill.snapshot.booking, checked_out_at: clock.issued_at.toISOString() } }
+    : bill.snapshot;
   await client.query(
     `INSERT INTO public.pms_final_invoices (booking_id, financial_year, invoice_number, issued_at, issued_by, snapshot)
      VALUES ($1, $2, $3, $4, $5, $6)`,
-    [bookingId, clock.financial_year, number, clock.issued_at, issuedBy, JSON.stringify(bill.snapshot)],
+    [bookingId, clock.financial_year, number, clock.issued_at, issuedBy, JSON.stringify(snapshot)],
   );
   if (bill.paymentMethod !== "UPI" && bill.payments.length > 0 && bill.total !== null && bill.received >= bill.total) {
     await client.query(

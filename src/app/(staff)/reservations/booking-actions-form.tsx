@@ -67,7 +67,7 @@ export function BookingActionsForm({ booking, billHref, openCheckIn = false }: {
           onClick={() => setEditing((v) => !v)}
           className={styles.editBooking}
         >
-          {editing ? "Close Edit" : "Edit Dates / Room"}
+          {editing ? "Close Edit" : "Edit Stay / Room"}
         </button>
         <button
           type="button"
@@ -122,6 +122,17 @@ export function BookingActionsForm({ booking, billHref, openCheckIn = false }: {
               <input type="date" name="checkOut" defaultValue={booking.check_out} required disabled={busy} style={{ minHeight: 34, padding: "4px 8px", border: "1px solid #d6d3d1", borderRadius: 7 }} />
             </label>
           </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
+            <label style={{ display: "grid", gap: 4, fontSize: ".8rem" }}>
+              Check-in time (IST)
+              <input type="time" name="checkInTime" defaultValue={booking.check_in_time ?? ""} disabled={busy} style={{ minHeight: 34, padding: "4px 8px", border: "1px solid #d6d3d1", borderRadius: 7 }} />
+            </label>
+            <label style={{ display: "grid", gap: 4, fontSize: ".8rem" }}>
+              Check-out time (IST)
+              <input type="time" name="checkOutTime" defaultValue={booking.check_out_time ?? ""} disabled={busy} style={{ minHeight: 34, padding: "4px 8px", border: "1px solid #d6d3d1", borderRadius: 7 }} />
+            </label>
+          </div>
+          <small>Leave times blank to use the recorded check-in and checkout times.</small>
           <label style={{ display: "grid", gap: 4, fontSize: ".8rem" }}>
             Assigned room numbers (comma-separated)
             <input

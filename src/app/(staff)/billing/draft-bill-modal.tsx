@@ -1,3 +1,4 @@
+import { formatStayDateTime } from "@/lib/stay-time";
 import { randomUUID } from "node:crypto";
 import Image from "next/image";
 import Link from "next/link";
@@ -154,8 +155,8 @@ function PrintableBill({ bill }: { bill: DraftBill }) {
           <p className={styles.printLabel}>INVOICE DATE:</p>
           <p className={styles.printMetaText}>{issuedDate}</p>
           <p className={styles.printMetaText}>Booking #{bill.booking.booking_number}</p>
-          <p className={styles.printMetaText}>Check-in: {invoiceDate.format(new Date(bill.booking.check_in))}, 12:00 PM IST</p>
-          <p className={styles.printMetaText}>Check-out: {invoiceDate.format(new Date(bill.booking.check_out))}, 11:00 AM IST</p>
+          <p className={styles.printMetaText}>Check-in: {formatStayDateTime(bill.booking.check_in, bill.booking.check_in_time, bill.booking.arrived_at, invoiceDate)}</p>
+          <p className={styles.printMetaText}>Check-out: {formatStayDateTime(bill.booking.check_out, bill.booking.check_out_time, bill.booking.checked_out_at, invoiceDate)}</p>
         </div>
       </section>
 
@@ -295,6 +296,8 @@ export function DraftBillModal({ bill, closeHref }: { bill: DraftBill | null; cl
       {!bill ? <p role="alert">Draft bill could not be loaded. Reopen it to retry.</p> : (
         <section className={styles.page} aria-label={bill.invoice ? "Final invoice" : "Draft bill"}>
           <p className={styles.billReference}>{bill.booking.booking_number} · {bill.booking.guest_name}</p>
+          <p>Check-in: {formatStayDateTime(bill.booking.check_in, bill.booking.check_in_time, bill.booking.arrived_at, invoiceDate)}</p>
+          <p>Check-out: {formatStayDateTime(bill.booking.check_out, bill.booking.check_out_time, bill.booking.checked_out_at, invoiceDate)}</p>
           {bill.booking.status === "CANCELLED" && <p>Booking status: <span className={styles.cancelled}>Cancelled</span></p>}
           {bill.invoice && bill.settings && (
             <div className={styles.recipient}>

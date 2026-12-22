@@ -104,6 +104,9 @@ export type BookingDetails = Reservation & {
   guest_address: string | null;
   id_verified: boolean | null;
   arrived_at: Date | null;
+  check_in_time: string | null;
+  check_out_time: string | null;
+  checked_out_at: string | null;
 };
 
 export async function getBookingDetails(id: string) {
@@ -115,8 +118,11 @@ export async function getBookingDetails(id: string) {
               d.payment_amount, CASE WHEN b.payment_status = 'PAID' THEN b.grand_total END)::text AS payment_amount,
             COALESCE(payment.mode, d.payment_mode, CASE WHEN b.payment_status = 'PAID' AND b.payment_method = 'UPI' THEN 'UPI' END) AS payment_mode,
             CASE WHEN payment.mode IS NOT NULL THEN payment.reference ELSE d.payment_reference END AS payment_reference,
-            d.guest_address, d.id_verified, d.arrived_at
+            d.guest_address, d.id_verified, d.arrived_at,
+            LEFT(d.check_in_time::text, 5) AS check_in_time, LEFT(d.check_out_time::text, 5) AS check_out_time,
+            i.snapshot->'booking'->>'checked_out_at' AS checked_out_at
      FROM public.bookings b LEFT JOIN public.pms_walk_in_details d ON d.booking_id = b.id
+     LEFT JOIN public.pms_final_invoices i ON i.booking_id = b.id
      LEFT JOIN LATERAL (
        SELECT p.mode, p.reference FROM public.pms_booking_payments p
        WHERE p.booking_id = b.id AND NOT p.opening_balance ORDER BY p.recorded_at DESC, p.id DESC LIMIT 1

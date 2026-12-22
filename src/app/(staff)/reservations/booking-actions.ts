@@ -57,7 +57,7 @@ export async function checkInBookingAction(bookingId: string, _state: ActionStat
     const inventory = physicalRoomNumbers(booking.room_id);
     if (assigned.length > roomCount || assigned.some((room) => !inventory.includes(room))) {
       await client.query("ROLLBACK");
-      return { error: "Check the assigned rooms in Edit Dates / Room before check-in." };
+      return { error: "Check the assigned rooms in Edit Stay / Room before check-in." };
     }
 
     const { numbers, count } = await availableRoomNumbers(client, booking.room_id, booking.check_in, booking.check_out,
@@ -122,7 +122,7 @@ export async function checkOutBookingAction(bookingId: string): Promise<ActionSt
       return { error: `Balance due: ₹${(balance / 100).toFixed(2)}. Record payment before checking out.` };
     }
 
-    const invoice = await issueInvoiceForLockedBooking(client, bill, admin.email);
+    const invoice = await issueInvoiceForLockedBooking(client, bill, admin.email, { checkingOut: true });
     if ("error" in invoice) {
       await client.query("ROLLBACK");
       return { error: invoice.error };
@@ -169,6 +169,12 @@ export async function updateBookingStayAction(
   await requireAdmin();
   const checkIn = validDay(String(formData.get("checkIn") ?? "").trim());
   const checkOut = validDay(String(formData.get("checkOut") ?? "").trim());
+  const checkInTime = String(formData.get("checkInTime") ?? "") || null;
+  const checkOutTime = String(formData.get("checkOutTime") ?? "") || null;
+  const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+  if ((checkInTime && !timePattern.test(checkInTime)) || (checkOutTime && !timePattern.test(checkOutTime))) {
+    return { error: "Enter valid check-in and check-out times." };
+  }
   const roomsRaw = String(formData.get("assignedRooms") ?? "");
   if (!checkIn || !checkOut || checkOut < checkIn) {
     return { error: "Enter valid check-in and check-out dates." };
@@ -204,6 +210,10 @@ export async function updateBookingStayAction(
       await client.query("ROLLBACK");
       return { error: "Same-day checkout is available for walk-in bookings." };
     }
+    if (nights === 0 && checkInTime && checkOutTime && checkOutTime <= checkInTime) {
+      await client.query("ROLLBACK");
+      return { error: "For a same-day stay, check-out time must be after check-in time." };
+    }
     const roomCount = booking.rooms_count ?? 1;
     const inventory = physicalRoomNumbers(booking.room_id);
     if (assigned.length > roomCount || new Set(assigned).size !== assigned.length ||
@@ -222,6 +232,13 @@ export async function updateBookingStayAction(
        WHERE id = $1`,
       [bookingId, checkIn, checkOut, nights, JSON.stringify(assigned)],
     );
+    await client.query(
+      `INSERT INTO public.pms_walk_in_details (booking_id, check_in_time, check_out_time)
+       VALUES ($1, $2::time, $3::time)
+       ON CONFLICT (booking_id) DO UPDATE SET check_in_time = EXCLUDED.check_in_time,
+         check_out_time = EXCLUDED.check_out_time`,
+      [bookingId, checkInTime, checkOutTime],
+    );
     await client.query("COMMIT");
   } catch (error) {
     await client?.query("ROLLBACK").catch(() => undefined);
@@ -233,5 +250,6 @@ export async function updateBookingStayAction(
 
   revalidatePath("/reservations");
   revalidatePath("/");
-  return { message: "Stay dates & room assignment updated." };
+  revalidatePath("/billing");
+  return { message: "Stay dates, times and room assignment updated." };
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatStayDateTime } from "@/lib/stay-time";
 import { LinkPending } from "@/components/link-pending";
 import type { ReactNode } from "react";
 import type { BookingDetails } from "./data";
@@ -50,7 +51,8 @@ export function BookingDetailContent({ booking, kyc, billAction }: {
           ["Booked on", booking.created_at ? timestamp.format(booking.created_at) : null],
         ]} />
         <Section title="Stay" fields={[
-          ["Check-in", day.format(new Date(booking.check_in))], ["Check-out", day.format(new Date(booking.check_out))],
+          ["Check-in", formatStayDateTime(booking.check_in, booking.check_in_time, booking.arrived_at, day)],
+          ["Check-out", formatStayDateTime(booking.check_out, booking.check_out_time, booking.checked_out_at, day)],
           ["Nights", booking.nights], ["Room type", booking.room_title], ["Rooms booked", booking.rooms_count],
           ["Assigned rooms", booking.assigned_room_numbers?.join(", ") || "Unassigned"],
         ]} />
