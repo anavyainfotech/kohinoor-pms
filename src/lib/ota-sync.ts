@@ -360,7 +360,7 @@ function parseFlexibleDate(raw: string): string | null {
 }
 
 function extractDateAfterLabel(text: string, labels: string[]): string | null {
-  const pattern = new RegExp(`(?:${labels.join("|")})\\s*[:\\-]?\\s*([^\\n\\r]{3,40})`, "i");
+  const pattern = new RegExp(`(?:${labels.join("|")})(?:\\s*date)?\\s*[:\\-]?\\s*(?:\\r?\\n\\s*)?([^\\n\\r]{3,50})`, "i");
   const match = text.match(pattern);
   return match?.[1] ? parseFlexibleDate(match[1]) : null;
 }
