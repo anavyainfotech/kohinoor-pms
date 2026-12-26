@@ -328,6 +328,43 @@ function detectOtaSource(text: string, explicit?: string): string {
   return "OTA";
 }
 
+const MONTHS: Record<string, string> = {
+  jan: "01", january: "01", feb: "02", february: "02", mar: "03", march: "03",
+  apr: "04", april: "04", may: "05", jun: "06", june: "06", jul: "07", july: "07",
+  aug: "08", august: "08", sep: "09", sept: "09", september: "09",
+  oct: "10", october: "10", nov: "11", november: "11", dec: "12", december: "12",
+};
+
+function parseFlexibleDate(raw: string): string | null {
+  const s = raw.trim();
+  const iso = s.match(/(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+
+  const dmyText = s.match(/(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/);
+  if (dmyText) {
+    const m = MONTHS[dmyText[2].toLowerCase()];
+    if (m) return `${dmyText[3]}-${m}-${dmyText[1].padStart(2, "0")}`;
+  }
+
+  const mdyText = s.match(/([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})/);
+  if (mdyText) {
+    const m = MONTHS[mdyText[1].toLowerCase()];
+    if (m) return `${mdyText[3]}-${m}-${mdyText[2].padStart(2, "0")}`;
+  }
+
+  const dmySlash = s.match(/(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/);
+  if (dmySlash) {
+    return `${dmySlash[3]}-${dmySlash[2].padStart(2, "0")}-${dmySlash[1].padStart(2, "0")}`;
+  }
+  return null;
+}
+
+function extractDateAfterLabel(text: string, labels: string[]): string | null {
+  const pattern = new RegExp(`(?:${labels.join("|")})\\s*[:\\-]?\\s*([^\\n\\r]{3,40})`, "i");
+  const match = text.match(pattern);
+  return match?.[1] ? parseFlexibleDate(match[1]) : null;
+}
+
 export async function ingestBookingComEmail(payload: {
   source?: string;
   from?: string;
@@ -350,8 +387,8 @@ export async function ingestBookingComEmail(payload: {
     body.match(/(?:Booking(?:\s*number|\s*ID)?|Reservation)\s*[:#]?\s*([A-Z0-9-]{6,16})/i)?.[1] ||
     `BDC-${randomUUID().slice(0, 8).toUpperCase()}`;
 
-  const checkIn = payload.checkIn || body.match(/Check-in\s*[:]?\s*(\d{4}-\d{2}-\d{2})/i)?.[1];
-  const checkOut = payload.checkOut || body.match(/Check-out\s*[:]?\s*(\d{4}-\d{2}-\d{2})/i)?.[1];
+  const checkIn = payload.checkIn || extractDateAfterLabel(body, ["Check-in", "Check in", "Arrival"]);
+  const checkOut = payload.checkOut || extractDateAfterLabel(body, ["Check-out", "Check out", "Departure"]);
 
   if (!checkIn || !checkOut) {
     return { error: "Missing checkIn or checkOut (YYYY-MM-DD)." };
