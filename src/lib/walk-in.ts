@@ -132,8 +132,8 @@ export async function saveWalkIn(input: WalkIn) {
       : available.slice(0, input.rooms);
 
     const nights = (Date.parse(input.checkOut) - Date.parse(input.checkIn)) / 86_400_000;
-    const extraGuests = Math.max(0, input.adults + input.children - input.rooms *
-      (input.category === "room-single-bed-non-ac" ? 1 : input.category === "room-standard-single-ac" ? 2 : 3));
+    const includedGuestsPerRoom = input.category === "room-single-bed-non-ac" ? 1 : 2;
+    const extraGuests = Math.max(0, input.adults - input.rooms * includedGuestsPerRoom);
     const chargeableDays = Math.max(1, nights);
     const total = (input.nightlyRate * input.rooms + extraGuests * 250) * chargeableDays;
     const taxes = input.category.endsWith("-non-ac") ? 0 : Math.round(total * 0.05);

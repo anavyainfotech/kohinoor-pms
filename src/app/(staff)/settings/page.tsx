@@ -4,11 +4,14 @@ import { accounts as pool } from "@/lib/accounts";
 import { getBillingSettings, validGstin } from "@/lib/billing";
 import { BillingSettingsForm } from "../billing/forms";
 import { toggleStaffBanAction, updateStaffRoleAction } from "./staff-actions";
+import { listOtaFeeds } from "@/lib/ota-sync";
+import { OtaSyncPanel } from "./ota-sync-panel";
 import styles from "../billing/billing.module.css";
 
 export default async function SettingsPage() {
   const session = await requireAdmin();
   const data = await getBillingSettings().then((settings) => ({ settings })).catch(() => null);
+  const otaFeeds = await listOtaFeeds().catch(() => []);
   const staffRows = await pool()
     .query<{ id: string; name: string; email: string; role: string | null }>(
       "SELECT id, name, email, role FROM public.users WHERE role = 'ADMIN' ORDER BY name ASC, email ASC",
@@ -76,6 +79,8 @@ export default async function SettingsPage() {
           </table>
         </div>
       )}
+
+      <OtaSyncPanel feeds={otaFeeds} />
     </section>
   );
 }

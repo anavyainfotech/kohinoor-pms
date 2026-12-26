@@ -85,14 +85,10 @@
   color: #000;
   font-weight: 500;
   background: #ffffff;
-  max-width: 720px;
-  min-height: 100vh;
   margin: 0 auto;
-  padding: 8px 8px 0;
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
+  overflow-wrap: anywhere;
 }
+.printMeta, .printBody, .printBottom { margin-top: 4mm; }
 .printWatermark {
   position: fixed;
   top: 50%;
@@ -177,25 +173,27 @@
 .printMetaRight { text-align: right; }
 .printRecipientName { font-size: .95rem; font-weight: 700; text-transform: uppercase; margin: 4px 0 2px; }
 .printMetaText { font-size: .82rem; margin: 2px 0; }
-.printBody { display: grid; gap: 16px; }
+.printBody { display: block; }
 .printTable { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.printTable thead { display: table-header-group; }
+.printTable tr { break-inside: avoid; }
 .printTable th {
   text-align: left;
   font-size: .74rem;
   font-weight: 700;
   letter-spacing: .04em;
   text-transform: uppercase;
-  padding: 10px 4px;
+  padding: 6px 4px;
   border-bottom: 1.5px solid #171717;
 }
 .printTable td {
-  padding: 12px 4px;
+  padding: 6px 4px;
   border-bottom: 1px solid #171717;
   vertical-align: top;
 }
 .printTable .printNum { text-align: right; white-space: nowrap; }
-.printTotalsWrap { display: flex; justify-content: flex-end; }
-.printTotals { width: 240px; display: grid; gap: 8px; font-size: .88rem; }
+.printTotalsWrap { display: flex; justify-content: flex-end; margin-top: 3mm; break-inside: avoid; }
+.printTotals { width: 52mm; display: grid; gap: 4px; font-size: .88rem; }
 .printTotalRow { display: flex; justify-content: space-between; align-items: center; }
 .printTotalLabel { font-size: .74rem; font-weight: 700; letter-spacing: .04em; }
 .printGrandTotal {
@@ -205,7 +203,7 @@
   font-size: 1rem;
   font-weight: 700;
 }
-.printBottom { margin-top: auto; display: grid; gap: 20px; }
+.printBottom { break-inside: avoid; }
 .printThankYou { font-size: 1.05rem; font-weight: 600; text-align: center; margin: 8px 0 0; }
 .printForLabel { font-size: .82rem; margin: 0 0 2px; }
 .printFooter {
@@ -214,7 +212,7 @@
   justify-content: space-between;
   align-items: flex-end;
   gap: 24px;
-  padding-top: 16px;
+  padding-top: 6px;
 }
 .printFooterTitle { font-size: .88rem; font-weight: 700; margin: 0 0 6px; }
 .printFooter .printMetaRight .printFooterTitle { margin-bottom: 0; }

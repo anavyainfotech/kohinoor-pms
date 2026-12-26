@@ -14,9 +14,17 @@
 .printRoot { display: none; }
 
 @media print {
-  @page { margin: 16mm; }
+  @page bill {
+    size: A5 portrait;
+    margin: 8mm;
+  }
   :global(body):has(> .printRoot) { overflow: visible !important; }
   :global(body):has(> .printRoot) > :not(.printRoot),
   :global(body):has(> .printRoot) dialog { display: none !important; }
-  :global(body) > .printRoot { display: block; color: #171717; background: white; }
+  :global(body) > .printRoot {
+    page: bill;
+    display: block;
+    color: #171717;
+    background: white;
+  }
 }
