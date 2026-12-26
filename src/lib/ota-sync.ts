@@ -384,7 +384,8 @@ export async function ingestBookingComEmail(payload: {
   const source = detectOtaSource(body, payload.source);
   const bookingNumber =
     payload.bookingNumber?.trim() ||
-    body.match(/(?:Booking(?:\s*number|\s*ID)?|Reservation)\s*[:#]?\s*([A-Z0-9-]{6,16})/i)?.[1] ||
+    body.match(/res_id=(\d{6,16})/i)?.[1] ||
+    body.match(/(?:Booking(?:\s*number|\s*ID|\s*confirmation)?|Reservation(?:\s*ID)?)\s*[:#—\-]?\s*([A-Z0-9-]*\d[A-Z0-9-]{4,15})/i)?.[1] ||
     `BDC-${randomUUID().slice(0, 8).toUpperCase()}`;
 
   const checkIn =
