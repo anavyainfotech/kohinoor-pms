@@ -387,8 +387,14 @@ export async function ingestBookingComEmail(payload: {
     body.match(/(?:Booking(?:\s*number|\s*ID)?|Reservation)\s*[:#]?\s*([A-Z0-9-]{6,16})/i)?.[1] ||
     `BDC-${randomUUID().slice(0, 8).toUpperCase()}`;
 
-  const checkIn = payload.checkIn || extractDateAfterLabel(body, ["Check-in", "Check in", "Arrival"]);
-  const checkOut = payload.checkOut || extractDateAfterLabel(body, ["Check-out", "Check out", "Departure"]);
+  const checkIn =
+    payload.checkIn ||
+    extractDateAfterLabel(body, ["Check-in", "Check in", "Arrival"]) ||
+    parseFlexibleDate(payload.subject ?? "");
+  const checkOut =
+    payload.checkOut ||
+    extractDateAfterLabel(body, ["Check-out", "Check out", "Departure"]) ||
+    (checkIn ? new Date(Date.parse(checkIn) + 86_400_000).toISOString().slice(0, 10) : null);
 
   if (!checkIn || !checkOut) {
     return { error: "Missing checkIn or checkOut (YYYY-MM-DD)." };
