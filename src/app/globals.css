@@ -25,13 +25,15 @@
 .sidebar {
   position: sticky;
   top: 0;
-  width: 272px;
+  width: 210px;
   height: 100dvh;
   overflow-x: hidden;
   overflow-y: auto;
   transition: width 240ms ease, padding-inline 240ms ease;
-  padding: 24px 16px;
+  padding: 20px 12px;
   background: var(--workspace-chrome);
+  display: flex;
+  flex-direction: column;
 }
 
 .sidebar-heading {
@@ -54,11 +56,12 @@
 .sidebar-toggle:hover { background: var(--pms-blue-border); }
 
 @media (min-width: 769px) {
-  .sidebar[data-collapsed="true"] { width: 76px; padding-inline: 12px; }
-  .sidebar[data-collapsed="true"] .sidebar-heading { justify-content: center; }
-  .sidebar[data-collapsed="true"] .brand,
-  .sidebar[data-collapsed="true"] nav a > span:not(.link-pending) { display: none; }
-  .sidebar[data-collapsed="true"] nav a { justify-content: center; padding-inline: 0; }
+  .sidebar[data-collapsed="true"], html[data-sidebar-collapsed="true"] .sidebar { width: 76px !important; padding-inline: 12px; }
+  .sidebar[data-collapsed="true"] .sidebar-heading, :root[data-sidebar-collapsed="true"] .sidebar .sidebar-heading { justify-content: center; }
+  .sidebar[data-collapsed="true"] .brand, :root[data-sidebar-collapsed="true"] .sidebar .brand,
+  .sidebar[data-collapsed="true"] nav a > span:not(.link-pending), :root[data-sidebar-collapsed="true"] .sidebar nav a > span:not(.link-pending),
+  :root[data-sidebar-collapsed="true"] .sidebar nav summary > span, :root[data-sidebar-collapsed="true"] .sidebar nav summary > .inventory-chevron { display: none; }
+  .sidebar[data-collapsed="true"] nav a, :root[data-sidebar-collapsed="true"] .sidebar nav a { justify-content: center; padding-inline: 0; }
 }
 
 .brand {
@@ -87,7 +90,7 @@
   font-weight: 500;
 }
 
-:is(.sidebar, .mobile-drawer) nav { display: grid; gap: 4px; margin-top: 32px; }
+:is(.sidebar, .mobile-drawer) nav { display: flex; flex-direction: column; flex: 1; gap: 4px; margin-top: 32px; }
 
 :is(.sidebar, .mobile-drawer) nav :is(a, summary) {
   display: flex;

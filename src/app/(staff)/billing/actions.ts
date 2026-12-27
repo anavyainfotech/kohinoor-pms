@@ -203,3 +203,42 @@ export async function voidBookingPayment(bookingId: string, paymentId: string): 
   revalidatePath("/reservations");
   return { message: "Payment refunded / voided." };
 }
+
+export async function extendStayOneNight(bookingId: string) {
+  const { requireAdmin } = await import("@/lib/auth");
+  const { revalidatePath } = await import("next/cache");
+  await requireAdmin();
+  const { accounts } = await import("@/lib/accounts");
+  const db = accounts();
+  const { rows } = await db.query<{
+    check_out: string;
+    nights: number;
+    room_id: string | null;
+    total_amount: number;
+  }>(
+    `SELECT check_out::text, nights, room_id, total_amount
+     FROM public.bookings
+     WHERE id = $1 AND status = 'CONFIRMED'
+     LIMIT 1`,
+    [bookingId],
+  );
+  const row = rows[0];
+  if (!row) return;
+  const prevNights = Math.max(1, row.nights || 1);
+  const perNight = Math.round(row.total_amount / prevNights);
+  const newNights = prevNights + 1;
+  const newTotal = row.total_amount + perNight;
+  const newTaxes = row.room_id?.endsWith("-non-ac") ? 0 : Math.round(newTotal * 0.05);
+  const newGrand = newTotal + newTaxes;
+  const nextOut = new Date(Date.parse(row.check_out) + 86_400_000).toISOString().slice(0, 10);
+
+  await db.query(
+    `UPDATE public.bookings
+     SET check_out = $2, nights = $3, total_amount = $4, taxes = $5, grand_total = $6
+     WHERE id = $1`,
+    [bookingId, nextOut, newNights, newTotal, newTaxes, newGrand],
+  );
+  revalidatePath("/billing");
+  revalidatePath("/reservations");
+  revalidatePath("/");
+}

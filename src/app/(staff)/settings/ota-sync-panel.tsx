@@ -1,6 +1,6 @@
 import { PendingSubmit } from "@/components/pending-submit";
 import type { OtaFeedConfig } from "@/lib/ota-sync";
-import { saveOtaFeedAction, syncOtaNowAction } from "./ota-actions";
+import { saveOtaFeedAction, saveUpiIdAction, syncOtaNowAction } from "./ota-actions";
 import styles from "../billing/billing.module.css";
 
 const ROOM_LABELS: Record<string, string> = {
@@ -12,10 +12,22 @@ const ROOM_LABELS: Record<string, string> = {
   "room-single-bed-non-ac": "Single Bed Non-AC Room",
 };
 
-export function OtaSyncPanel({ feeds }: { feeds: OtaFeedConfig[] }) {
+export function OtaSyncPanel({ feeds, upiId = "" }: { feeds: OtaFeedConfig[]; upiId?: string }) {
   return (
-    <>
-      <h2 style={{ marginTop: 32 }}>OTA Sync — Booking.com, Airbnb, MMT, Goibibo, Agoda (iCal + Email)</h2>
+    <div style={{ fontSize: "0.85rem" }}>
+      <h2 style={{ marginTop: 28, fontSize: "1.1rem" }}>Payment Method (UPI QR)</h2>
+      <form action={saveUpiIdAction} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 16 }}>
+        <input
+          type="text"
+          name="upiId"
+          defaultValue={upiId}
+          placeholder="e.g. kohinoor@upi"
+          style={{ minWidth: 260, padding: "6px 10px", fontSize: "0.85rem", borderRadius: 6, border: "1px solid #d6d3d1" }}
+        />
+        <PendingSubmit>Save UPI ID</PendingSubmit>
+      </form>
+
+      <h2 style={{ marginTop: 28, fontSize: "1.1rem" }}>OTA Sync — Booking.com, Airbnb, MMT, Goibibo, Agoda (iCal + Email)</h2>
       <p style={{ marginBottom: 12, opacity: 0.8 }}>
         Export URL ko kisi bhi OTA (Booking.com, Airbnb, MakeMyTrip, Goibibo, Agoda) ke <strong>Import Calendar</strong>{" "}
         mein paste karein, aur OTA ka <strong>Export iCal URL</strong> neeche save karein. Sabhi OTA email confirmations
@@ -51,7 +63,7 @@ export function OtaSyncPanel({ feeds }: { feeds: OtaFeedConfig[] }) {
                       name="icalUrl"
                       defaultValue={feed.ical_import_url ?? ""}
                       placeholder="https://ical.booking.com/v1/export?t=..."
-                      style={{ minWidth: 260 }}
+                      style={{ minWidth: 240, padding: "6px 10px", fontSize: "0.85rem", borderRadius: 6, border: "1px solid #d6d3d1" }}
                     />
                     <PendingSubmit>Save</PendingSubmit>
                   </form>
@@ -66,6 +78,6 @@ export function OtaSyncPanel({ feeds }: { feeds: OtaFeedConfig[] }) {
           </tbody>
         </table>
       </div>
-    </>
+    </div>
   );
 }

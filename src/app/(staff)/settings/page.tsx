@@ -12,6 +12,10 @@ export default async function SettingsPage() {
   const session = await requireAdmin();
   const data = await getBillingSettings().then((settings) => ({ settings })).catch(() => null);
   const otaFeeds = await listOtaFeeds().catch(() => []);
+  const upiId = await pool()
+    .query<{ upi_id: string | null }>("SELECT upi_id FROM public.pms_payment_settings WHERE id = 'default' LIMIT 1")
+    .then((r) => r.rows[0]?.upi_id ?? "")
+    .catch(() => "");
   const staffRows = await pool()
     .query<{ id: string; name: string; email: string; role: string | null }>(
       "SELECT id, name, email, role FROM public.users WHERE role = 'ADMIN' ORDER BY name ASC, email ASC",
@@ -80,7 +84,7 @@ export default async function SettingsPage() {
         </div>
       )}
 
-      <OtaSyncPanel feeds={otaFeeds} />
+      <OtaSyncPanel feeds={otaFeeds} upiId={upiId} />
     </section>
   );
 }

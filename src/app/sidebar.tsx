@@ -49,17 +49,6 @@ export function Sidebar() {
           <span className="brand-icon"><Gem size={20} aria-hidden="true" /></span>
           <span>Hotel Kohinoor <small>PMS</small></span>
         </Link>
-        <button
-          className="sidebar-toggle"
-          type="button"
-          aria-label={toggleLabel}
-          title={toggleLabel}
-          aria-expanded={!collapsed}
-          aria-controls="sidebar-navigation"
-          onClick={() => setCollapsed((value) => !value)}
-        >
-          <ToggleIcon size={19} aria-hidden="true" />
-        </button>
       </div>
       <Navigation id="sidebar-navigation" collapsed={collapsed} />
     </aside>
@@ -101,7 +90,10 @@ export function Navigation({ id, collapsed = false, onNavigate }: {
         </summary>
         <div className="inventory-links">{inventoryLinks.map(renderLink)}</div>
       </details>
-      {operationLinks.map(renderLink)}
+      {operationLinks.filter((item) => item.href !== "/settings").map(renderLink)}
+      <div style={{ marginTop: "auto", paddingTop: 12 }}>
+        {renderLink({ href: "/settings", label: "Settings", icon: Settings })}
+      </div>
     </nav>
   );
 }

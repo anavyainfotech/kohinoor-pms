@@ -6,6 +6,7 @@ import { PendingSubmit } from "@/components/pending-submit";
 import type { getDraftBill } from "@/lib/billing";
 import { BookingOverlay } from "../reservations/booking-overlay";
 import { CheckoutButton } from "../reservations/booking-actions-form";
+import { extendStayOneNight } from "./actions";
 import { ExtraChargeForm, FinalizeBillForm, RecipientForm, RemoveCharge } from "./forms";
 import { BillPaymentForm } from "./payment-form";
 import { voidBookingPayment } from "./actions";
@@ -272,6 +273,8 @@ function BillPaymentHistory({ bill }: { bill: DraftBill }) {
 
 export function DraftBillModal({ bill, closeHref }: { bill: DraftBill | null; closeHref: string }) {
   const canIssuePastInvoice = bill?.editable && bill.booking.status === "COMPLETED";
+  const todayIst = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+  const isOverstay = Boolean(bill && bill.booking.status === "CONFIRMED" && bill.booking.check_out < todayIst);
   return (
     <BookingOverlay title={bill?.invoice ? "TAX INVOICE " + bill.invoice.number : "Draft bill"} closeHref={closeHref}
       className={overlayStyles.workflowModal}
@@ -295,19 +298,33 @@ export function DraftBillModal({ bill, closeHref }: { bill: DraftBill | null; cl
       )}>
       {!bill ? <p role="alert">Draft bill could not be loaded. Reopen it to retry.</p> : (
         <section className={styles.page} aria-label={bill.invoice ? "Final invoice" : "Draft bill"}>
-          <p className={styles.billReference}>{bill.booking.booking_number} · {bill.booking.guest_name}</p>
-          <p>Check-in: {formatStayDateTime(bill.booking.check_in, bill.booking.check_in_time, bill.booking.arrived_at, invoiceDate)}</p>
-          <p>Check-out: {formatStayDateTime(bill.booking.check_out, bill.booking.check_out_time, bill.booking.checked_out_at, invoiceDate)}</p>
-          {bill.booking.status === "CANCELLED" && <p>Booking status: <span className={styles.cancelled}>Cancelled</span></p>}
-          {bill.invoice && bill.settings && (
-            <div className={styles.recipient}>
-              <h3>{bill.settings.legal_name}</h3>
-              <p>{bill.settings.billing_address} · GSTIN {bill.settings.gstin}</p>
-              <p>Issued {invoiceDate.format(new Date(bill.invoice.issuedAt))} · Place of supply Bihar (10)</p>
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "8px 20px", marginBottom: 12, fontSize: "0.86rem", lineHeight: 1.45 }}>
+            <div>
+              <p className={styles.billReference} style={{ margin: 0 }}>{bill.booking.booking_number} · {bill.booking.guest_name}</p>
+              <p style={{ margin: 0 }}>Check-in: {formatStayDateTime(bill.booking.check_in, bill.booking.check_in_time, bill.booking.arrived_at, invoiceDate)}</p>
+              <p style={{ margin: 0 }}>Check-out: {formatStayDateTime(bill.booking.check_out, bill.booking.check_out_time, bill.booking.checked_out_at, invoiceDate)}</p>
+              {bill.booking.status === "CANCELLED" && <p style={{ margin: 0 }}>Booking status: <span className={styles.cancelled}>Cancelled</span></p>}
             </div>
-          )}
+            {bill.invoice && bill.settings && (
+              <div className={styles.recipient} style={{ margin: 0, textAlign: "right" }}>
+                <h3 style={{ margin: 0 }}>{bill.settings.legal_name}</h3>
+                <p style={{ margin: 0 }}>{bill.settings.billing_address} · GSTIN {bill.settings.gstin}</p>
+                <p style={{ margin: 0 }}>Issued {invoiceDate.format(new Date(bill.invoice.issuedAt))} · Place of supply Bihar (10)</p>
+              </div>
+            )}
+          </div>
           {!bill.settings && (
             <p className={styles.notice}>GST pending. Add approved rates in <Link className={styles.link} href="/settings#billing-settings">Billing Settings</Link>.</p>
+          )}
+          {isOverstay && bill && (
+            <div className={styles.notice} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+              <span>Checkout date ({bill.booking.check_out}) nikal gayi hai — guest abhi ruka hai?</span>
+              <form action={extendStayOneNight.bind(null, bill.booking.id)}>
+                <button type="submit" className="button" style={{ padding: "4px 10px", fontSize: "0.78rem" }}>
+                  +1 Night Extend
+                </button>
+              </form>
+            </div>
           )}
           {!bill.editable && !bill.invoice && <p className={styles.notice}>This booking is closed for draft changes.</p>}
           <div className={styles.billColumns}>
