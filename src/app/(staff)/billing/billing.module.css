@@ -43,7 +43,7 @@
   gap: 10px;
   min-width: 0;
 }
-.billColumns { gap: 20px; }
+.billColumns { gap: 14px; padding-bottom: 12px; }
 .billSection h3 { font-size: .9rem; font-weight: 600; }
 .billSummary > .totals { width: 100%; }
 .billSummary > p, .billFooter p { margin: 0; }
@@ -51,16 +51,6 @@
 .billFinalize { flex: 1 1 250px; }
 .billCheckout { margin-inline-start: auto; justify-items: end; }
 .billCheckout button:disabled { opacity: .55; }
-
-@media (min-width: 801px) {
-  .billColumns {
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-    grid-template-areas: "charges summary";
-    align-items: start;
-  }
-  .billColumns > .billSection { grid-area: charges; }
-  .billColumns > .billSummary { grid-area: summary; }
-}
 
 .printBill { display: grid; gap: 12px; }
 .printBill header p, .printBill .recipient p { white-space: pre-wrap; overflow-wrap: anywhere; }

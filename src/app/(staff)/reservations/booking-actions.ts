@@ -92,12 +92,20 @@ export async function checkInBookingAction(bookingId: string, _state: ActionStat
   return { message: "Guest checked in." };
 }
 
-export async function checkOutBookingAction(bookingId: string): Promise<ActionState> {
+export async function checkOutBookingAction(bookingId: string, checkOutTime?: string): Promise<ActionState> {
   const admin = await requireAdmin();
   const client = await pool().connect();
   let invoiceNumber: string;
   try {
     await client.query("BEGIN");
+    if (checkOutTime && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(checkOutTime)) {
+      const [dPart] = checkOutTime.split("T");
+      await client.query(`UPDATE public.bookings SET check_out = $2 WHERE id = $1`, [bookingId, dPart]);
+      await client.query(
+        `UPDATE public.pms_walk_in_details SET checked_out_at = ($2 || ':00+05:30')::timestamptz WHERE booking_id = $1`,
+        [bookingId, checkOutTime],
+      ).catch(() => {});
+    }
     const { rows: [booking] } = await client.query<{
       room_id: string;
       status: string;
@@ -187,6 +195,14 @@ export async function updateBookingStayAction(
   try {
     client = await pool().connect();
     await client.query("BEGIN");
+    if (checkOutTime && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(checkOutTime)) {
+      const [dPart] = checkOutTime.split("T");
+      await client.query(`UPDATE public.bookings SET check_out = $2 WHERE id = $1`, [bookingId, dPart]);
+      await client.query(
+        `UPDATE public.pms_walk_in_details SET checked_out_at = ($2 || ':00+05:30')::timestamptz WHERE booking_id = $1`,
+        [bookingId, checkOutTime],
+      ).catch(() => {});
+    }
     // Match the lock order used at check-in and when creating bookings.
     const { rows: [category] } = await client.query<{ id: string; booking_limit: number | null }>(
       `SELECT r.id, s.total_rooms AS booking_limit

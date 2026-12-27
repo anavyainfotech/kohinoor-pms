@@ -90,7 +90,7 @@ export async function createWalkIn(_previous: { error?: string }, form: FormData
   const idNumber = field(form, "idNumber");
   const booking = await saveWalkIn({
     requestId, category, guest, phone, email, checkIn, checkOut, rooms, adults, children,
-    nightlyRate, customTotal, preferredRoom, payment, arrival,
+    nightlyRate, customTotal, guestAddress: field(form, "guestAddress") || undefined, preferredRoom, payment, arrival,
   }).catch((error: unknown) => {
     console.error("Walk-in booking could not be saved", error);
     return { error: "Booking could not be saved. Please try again." } as const;

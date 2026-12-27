@@ -18,6 +18,7 @@ type WalkIn = {
   nightlyRate: number;
   customTotal?: number;
   arrivalTime?: string;
+  guestAddress?: string;
   preferredRoom?: string;
   payment?: { amountPaise: number; mode: "CASH" | "UPI" | "CARD"; reference: string | null };
   arrival?: { address: string; time: string };

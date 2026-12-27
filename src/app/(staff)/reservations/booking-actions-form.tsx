@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useRouter } from "next/navigation";
 import { useActionState, useState, useTransition } from "react";
 import { showActionToast, useActionToast } from "@/components/action-toast";
@@ -53,22 +55,10 @@ export function BookingActionsForm({ booking, billHref, openCheckIn = false }: {
             {checkingIn ? "Close Check-in" : booking.assigned_room_numbers?.length ? "Check In" : "Assign Room & Check In"}
           </button>
         ) : (
-          <button type="button" className="button" disabled={busy} onClick={() => runAction(async () => {
-            const result = await checkOutBookingAction(booking.id);
-            if (result.message) router.replace(billHref, { scroll: false });
-            return result;
-          })}>
+          <Link className="button" href={billHref} scroll={false} prefetch={false}>
             Check Out
-          </button>
+          </Link>
         )}
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => setEditing((v) => !v)}
-          className={styles.editBooking}
-        >
-          {editing ? "Close Edit" : "Edit Stay / Room"}
-        </button>
         <button
           type="button"
           disabled={busy}
@@ -96,18 +86,39 @@ export function BookingActionsForm({ booking, billHref, openCheckIn = false }: {
       )}
 
       {!isCheckedIn && checkingIn && (
-        <form action={checkInAction} style={{ display: "grid", gap: 8 }}>
-          <label style={{ display: "grid", gap: 4 }}>
-            Guest address
-            <textarea name="guestAddress" defaultValue={booking.guest_address ?? ""} maxLength={500} required rows={2} disabled={busy} />
-          </label>
-          <label>
-            <input type="checkbox" name="idVerified" required disabled={busy} /> Guest ID verified
-          </label>
-          <button className="button" type="submit" disabled={busy} aria-busy={checkInPending}>
-            Confirm Check-in
-          </button>
-        </form>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm Check-in"
+          style={{
+            position: "fixed", inset: 0, zIndex: 60, background: "rgba(15, 23, 42, 0.45)",
+            display: "grid", placeItems: "center", padding: 16,
+          }}
+        >
+          <form
+            action={checkInAction}
+            style={{
+              width: "min(400px, 100%)", background: "#fff", borderRadius: 12, padding: 20,
+              display: "grid", gap: 14, boxShadow: "0 20px 45px rgba(15, 23, 42, 0.25)",
+            }}
+          >
+            <h3 style={{ margin: 0, fontSize: "1.05rem" }}>Confirm Check-in</h3>
+            <p style={{ margin: 0, fontSize: "0.85rem", opacity: 0.8 }}>
+              Check in <strong>{booking.guest_name}</strong> ({booking.booking_number})?
+            </p>
+            <input type="hidden" name="guestAddress" value={booking.guest_address || "On file"} />
+            <input type="hidden" name="idVerified" value="on" />
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+              <button type="button" onClick={() => setCheckingIn(false)} disabled={busy}
+                style={{ padding: "8px 14px", borderRadius: 8, border: "1px solid #d6d3d1", background: "#fff", cursor: "pointer" }}>
+                Cancel
+              </button>
+              <button className="button" type="submit" disabled={busy} aria-busy={checkInPending}>
+                Confirm Check-in
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       {editing && (
@@ -156,17 +167,78 @@ export function BookingActionsForm({ booking, billHref, openCheckIn = false }: {
 }
 
 export function CheckoutButton({ bookingId, disabled = false }: { bookingId: string; disabled?: boolean }) {
-  const [state, submit, pending] = useActionState(async () => {
-    const result = await checkOutBookingAction(bookingId);
+  const [open, setOpen] = useState(false);
+  const defaultOut = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+  }).format(new Date()).replace(" ", "T");
+  const [checkOutTime, setCheckOutTime] = useState(defaultOut);
+  const [state, submit, pending] = useActionState(async (_prev: { error?: string }, formData: FormData) => {
+    const collect = Number(formData.get("collectAmount") ?? 0);
+    if (collect > 0) {
+      const { recordPayment } = await import("../billing/actions");
+      const payForm = new FormData();
+      payForm.set("amount", String(collect));
+      payForm.set("method", String(formData.get("collectMethod") || "CASH"));
+      payForm.set("reference", "Checkout payment");
+      const payRes = await recordPayment(bookingId, {}, payForm);
+      if (payRes?.error) {
+        showActionToast(payRes);
+        return payRes;
+      }
+    }
+    const checkOutTime = String(formData.get("checkOutTime") || "");
+    const result = await checkOutBookingAction(bookingId, checkOutTime || undefined);
     showActionToast(result);
+    if (!result.error) setOpen(false);
     return result;
   }, {});
   return (
-    <form action={submit}>
-      <button className="button" type="submit" disabled={disabled || pending} aria-busy={pending}>
+    <>
+      <button className="button" type="button" disabled={disabled || pending} onClick={() => { setCheckOutTime(defaultOut); setOpen(true); }}>
         Check Out
       </button>
-      {state.error && <p role="alert">{state.error}</p>}
-    </form>
+      {open && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm Check-out"
+          style={{
+            position: "fixed", inset: 0, zIndex: 60, background: "rgba(15, 23, 42, 0.45)",
+            display: "grid", placeItems: "center", padding: 16,
+          }}
+        >
+          <form
+            action={submit}
+            style={{
+              width: "min(400px, 100%)", background: "#fff", borderRadius: 12, padding: 20,
+              display: "grid", gap: 14, boxShadow: "0 20px 45px rgba(15, 23, 42, 0.25)",
+            }}
+          >
+            <h3 style={{ margin: 0, fontSize: "1.05rem" }}>Confirm Check-out</h3>
+            <label style={{ display: "grid", gap: 6, fontSize: "0.85rem" }}>
+              Check-out time (IST)
+              <input
+                type="datetime-local"
+                name="checkOutTime"
+                value={checkOutTime}
+                onChange={(e) => setCheckOutTime(e.target.value)}
+                required
+                style={{ padding: "8px 10px", borderRadius: 8, border: "1px solid #d6d3d1" }}
+              />
+            </label>
+            {state.error && <p role="alert" style={{ margin: 0, color: "#b91c1c", fontSize: "0.82rem" }}>{state.error}</p>}
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+              <button type="button" onClick={() => setOpen(false)} disabled={pending}
+                style={{ padding: "8px 14px", borderRadius: 8, border: "1px solid #d6d3d1", background: "#fff", cursor: "pointer" }}>
+                Cancel
+              </button>
+              <button className="button" type="submit" disabled={disabled || pending} aria-busy={pending}>
+                Confirm Check-out
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </>
   );
 }

@@ -100,8 +100,8 @@ function PrintableBill({ bill }: { bill: DraftBill }) {
     : invoiceDate.format(new Date());
   const recipientName = bill.recipient?.company_name || bill.booking.guest_name;
   const hotelName = bill.settings?.legal_name || "Hotel Kohinoor, Bhabhua";
-  const nights = bill.booking.nights || 1;
-  const roomUnitPrice = Math.round(bill.roomAmount / nights);
+  const roomUnitPrice = bill.booking.nightly_rate > 0 ? bill.booking.nightly_rate * 100 : bill.roomAmount;
+  const nights = roomUnitPrice > 0 ? Math.max(1, Math.round(bill.roomAmount / roomUnitPrice)) : 1;
   const received = money(bill.received);
   const paymentSummary = bill.balance !== null && bill.balance > 0
     ? `Received ${received} · Balance due ${money(bill.balance)}`
@@ -298,7 +298,7 @@ export function DraftBillModal({ bill, closeHref }: { bill: DraftBill | null; cl
       )}>
       {!bill ? <p role="alert">Draft bill could not be loaded. Reopen it to retry.</p> : (
         <section className={styles.page} aria-label={bill.invoice ? "Final invoice" : "Draft bill"}>
-          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "8px 20px", marginBottom: 12, fontSize: "0.86rem", lineHeight: 1.45 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.2fr)", alignItems: "start", gap: "8px 20px", marginBottom: 12, fontSize: "0.86rem", lineHeight: 1.45 }}>
             <div>
               <p className={styles.billReference} style={{ margin: 0 }}>{bill.booking.booking_number} · {bill.booking.guest_name}</p>
               <p style={{ margin: 0 }}>Check-in: {formatStayDateTime(bill.booking.check_in, bill.booking.check_in_time, bill.booking.arrived_at, invoiceDate)}</p>

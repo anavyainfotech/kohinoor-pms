@@ -7,6 +7,7 @@ export type GuestKyc = {
   booking_id: string;
   id_type: IdType;
   id_last4: string;
+  id_number?: string;
   updated_at: string;
 };
 
@@ -15,6 +16,7 @@ export async function getGuestKyc(bookingId: string): Promise<GuestKyc | null> {
   const { rows: [row] } = await db.query<GuestKyc>(
     `SELECT booking_id, id_type, CASE WHEN id_number LIKE 'v1:%' THEN split_part(id_number, ':', 5)
                  ELSE right(regexp_replace(id_number, '[^A-Za-z0-9]', '', 'g'), 4) END AS id_last4,
+                 id_number,
             updated_at::text AS updated_at
      FROM public.pms_guest_kyc
      WHERE booking_id = $1`,

@@ -117,7 +117,7 @@ function previousPayment(booking: DraftBooking) {
 function calculateBill(booking: DraftBooking, settings: BillingSettings | null, recipient: BillRecipient | null,
   charges: ExtraCharge[], received: number) {
   const roomAmount = booking.total_amount * 100;
-  const roomRate = settings ? (booking.nightly_rate * 100 > Number(settings.room_gst_threshold_paise)
+  const roomRate = settings ? (roomAmount > Number(settings.room_gst_threshold_paise)
     ? settings.room_gst_bps : settings.room_gst_at_or_below_bps) : null;
   const roomTax = splitTax(roomAmount, roomRate);
   const amounts = charges.map((charge) => {

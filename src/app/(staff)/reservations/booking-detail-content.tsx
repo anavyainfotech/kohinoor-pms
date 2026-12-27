@@ -53,7 +53,7 @@ export function BookingDetailContent({ booking, kyc, billAction }: {
         <Section title="Stay" fields={[
           ["Check-in", formatStayDateTime(booking.check_in, booking.check_in_time, booking.arrived_at, day)],
           ["Check-out", formatStayDateTime(booking.check_out, booking.check_out_time, booking.checked_out_at, day)],
-          ["Nights", booking.nights], ["Room type", booking.room_title], ["Rooms booked", booking.rooms_count],
+          ["Stay", booking.room_price > 0 ? Math.max(1, Math.round(booking.total_amount / booking.room_price)) : booking.nights], ["Room type", booking.room_title], ["Rooms booked", booking.rooms_count],
           ["Assigned rooms", booking.assigned_room_numbers?.join(", ") || "Unassigned"],
         ]} />
         {booking.arrived_at && <Section title="Arrival verification" fields={[
@@ -67,7 +67,7 @@ export function BookingDetailContent({ booking, kyc, billAction }: {
         <Section title="Guest" fields={[
           ["Name", booking.guest_name], ["Phone", booking.guest_phone], ["Email", booking.guest_email],
           ["Adults", booking.adults], ["Children", booking.children],
-          ...(kyc ? [["Guest ID", `${label(kyc.id_type)} · •••• ${kyc.id_last4}`] as [string, string]] : []),
+          ...(kyc ? [["Guest ID", `${label(kyc.id_type)} · ${kyc.id_number && !kyc.id_number.startsWith("v1:") ? kyc.id_number : "•••• " + kyc.id_last4}`] as [string, string]] : []),
         ]}>
           {!kyc && <div className={styles.guestKyc}><GuestKycForm bookingId={booking.id} /></div>}
         </Section>
@@ -96,9 +96,7 @@ export function BookingDetailsOverlay({ booking, billHref, closeHref, kyc, openC
   openCheckIn?: boolean;
   drawer?: boolean;
 }) {
-  const billAction = booking && (
-    <Link className={"button " + styles.billButton} href={billHref} scroll={false} prefetch={false}>View Bill<LinkPending /></Link>
-  );
+  const billAction = null;
   const bookingActions = booking?.status === "CONFIRMED" && (
     <BookingActionsForm booking={booking} billHref={billHref} openCheckIn={openCheckIn} />
   );

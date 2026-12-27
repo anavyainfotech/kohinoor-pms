@@ -13,7 +13,7 @@
   max-height: calc(100dvh - 24px);
   border-radius: 14px;
 }
-.workflowModal { width: min(1240px, calc(100% - 24px)); }
+.workflowModal { width: min(860px, calc(100% - 24px)); }
 .workflowModal .content {
   display: flex;
   flex-direction: column;
