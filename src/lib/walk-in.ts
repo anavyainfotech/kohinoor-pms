@@ -16,6 +16,8 @@ type WalkIn = {
   adults: number;
   children: number;
   nightlyRate: number;
+  customTotal?: number;
+  arrivalTime?: string;
   preferredRoom?: string;
   payment?: { amountPaise: number; mode: "CASH" | "UPI" | "CARD"; reference: string | null };
   arrival?: { address: string; time: string };
@@ -131,12 +133,14 @@ export async function saveWalkIn(input: WalkIn) {
       ? [input.preferredRoom, ...available.filter((room) => room !== input.preferredRoom)].slice(0, input.rooms)
       : available.slice(0, input.rooms);
 
-    const nights = (Date.parse(input.checkOut) - Date.parse(input.checkIn)) / 86_400_000;
+    const nights = Math.max(1, (Date.parse(input.checkOut) - Date.parse(input.checkIn)) / 86_400_000);
     const includedGuestsPerRoom = input.category === "room-single-bed-non-ac" ? 1 : 2;
     const extraGuests = Math.max(0, input.adults - input.rooms * includedGuestsPerRoom);
     const chargeableDays = Math.max(1, nights);
-    const total = (input.nightlyRate * input.rooms + extraGuests * 250) * chargeableDays;
-    const taxes = input.category.endsWith("-non-ac") ? 0 : Math.round(total * 0.05);
+    const total = input.customTotal && input.customTotal > 0
+      ? Math.round(input.customTotal)
+      : (input.nightlyRate * input.rooms + extraGuests * 250) * chargeableDays;
+    const taxes = total > 1000 && !input.category.endsWith("-non-ac") ? Math.round(total * 0.05) : 0;
 
     const grandTotal = total + taxes;
     const amountPaise = input.payment?.amountPaise ?? 0;

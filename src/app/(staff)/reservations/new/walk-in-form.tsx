@@ -42,6 +42,8 @@ export function WalkInForm({ options, today, tomorrow, arrivalDefault, requestId
   const [category, setCategory] = useState("");
   const [idType, setIdType] = useState("AADHAAR");
   const [rate, setRate] = useState("");
+  const [customTotal, setCustomTotal] = useState("");
+  const [totalEdited, setTotalEdited] = useState(false);
   const [values, setValues] = useState({
     guest: "", phone: "", email: "", checkIn: today, checkOut: tomorrow, rooms: "1", adults: "1", children: "0",
     amountReceived: "", paymentReference: "", arrivalTime: arrivalDefault,
@@ -141,19 +143,10 @@ export function WalkInForm({ options, today, tomorrow, arrivalDefault, requestId
     };
   }
   const selected = options.find((option) => option.value === category);
-  const nights = Math.max(1, Math.round((Date.parse(values.checkOut || values.checkIn) - Date.parse(values.checkIn || today)) / 86_400_000) || 1);
+  const displayedTotal = totalEdited ? customTotal : rate;
 
   return (
     <form ref={formRef} action={action} className={styles.form}>
-      <span
-        style={{
-          position: "absolute", top: 18, right: 58, fontSize: "0.82rem", fontWeight: 600,
-          padding: "4px 10px", borderRadius: 9999, background: "var(--workspace-chrome, #f1f5f9)",
-          border: "1px solid var(--pms-blue-border, #cbd5e1)",
-        }}
-      >
-        {nights} {nights === 1 ? "night" : "nights"}
-      </span>
       <input type="hidden" name="requestId" value={requestId} />
       {returnTo && <input type="hidden" name="returnTo" value={returnTo} />}
       <div style={{ display: "flex", gap: 8, marginBottom: 4 }}>
@@ -225,7 +218,7 @@ export function WalkInForm({ options, today, tomorrow, arrivalDefault, requestId
         <label>Email (optional)<input {...input("email")} type="email" maxLength={254} /></label>
       </fieldset>
       <fieldset disabled={pending} className={styles.fields} style={{ display: step === 2 ? undefined : "none" }}>
-        <legend>Stay · {nights} {nights === 1 ? "night" : "nights"}</legend>
+        <legend>Stay</legend>
         <div className={styles.roomField}>
           <span>Room type</span>
           <Dropdown name="category" label="Room type" value={category} options={options} disabled={pending}
@@ -236,7 +229,8 @@ export function WalkInForm({ options, today, tomorrow, arrivalDefault, requestId
               setRate(configuredRate == null ? "" : String(configuredRate));
             }} />
         </div>
-        <label>Nightly room rate (₹)<input name="nightlyRate" type="number" min={1} max={100000} value={rate} onChange={(event) => setRate(event.target.value)} required /></label>
+        <label>Nightly room rate (₹)<input name="nightlyRate" type="number" min={1} max={100000} value={rate} onChange={(event) => { setRate(event.target.value); setTotalEdited(false); }} required /></label>
+        <label>Total room amount (₹)<input name="customTotal" type="number" min={1} max={1000000} value={displayedTotal} onChange={(event) => { setCustomTotal(event.target.value); setTotalEdited(true); }} /></label>
         <label>Check-in<input {...input("checkIn")} type="date" required /></label>
         <label>Arrival time (IST)<input {...input("arrivalTime")} type="datetime-local" required={checkInNow} /></label>
         <label>Check-out<input {...input("checkOut")} type="date" min={values.checkIn || today} required /></label>
