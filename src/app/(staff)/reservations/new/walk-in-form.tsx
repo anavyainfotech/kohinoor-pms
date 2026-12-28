@@ -230,7 +230,7 @@ export function WalkInForm({ options, today, tomorrow, arrivalDefault, requestId
             }} />
         </div>
         <label>Nightly room rate (₹)<input name="nightlyRate" type="number" min={1} max={100000} value={rate} onChange={(event) => setRate(event.target.value)} required /></label>
-        <label>Total room amount (₹)<input name="customTotal" type="number" min={1} max={1000000} value={customTotal} onChange={(event) => setCustomTotal(event.target.value)} placeholder="Enter amount" required /></label>
+        <label>Total room amount (₹)<input name="customTotal" type="number" min={1} max={1000000} value={customTotal} onChange={(event) => setCustomTotal(event.target.value)} placeholder="Enter amount" /></label>
         <label>GST amount (₹)<input name="customTaxes" type="number" min={0} max={500000} value={customTaxes} onChange={(event) => setCustomTaxes(event.target.value)} placeholder="0" /></label>
         <label>Check-in<input {...input("checkIn")} type="date" required /></label>
         <label>Arrival time (IST)<input {...input("arrivalTime")} type="datetime-local" required={checkInNow} /></label>
