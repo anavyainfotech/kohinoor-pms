@@ -215,6 +215,7 @@ export function WalkInForm({ options, today, tomorrow, arrivalDefault, requestId
         <label style={{ gridColumn: "span 3" }}>Guest address<input type="text" name="guestAddress" value={address}
           onChange={(event) => setAddress(event.target.value)} maxLength={500} required={checkInNow} /></label>
         <label>Email (optional)<input {...input("email")} type="email" maxLength={254} /></label>
+        <label style={{ gridColumn: "span 2" }}>Invoice note / Dept (optional)<input name="invoiceNote" autoComplete="off" maxLength={200} placeholder="e.g. Govt Dept / Reference" /></label>
       </fieldset>
       <fieldset disabled={pending} className={styles.fields} style={{ display: step === 2 ? undefined : "none" }}>
         <legend>Stay</legend>

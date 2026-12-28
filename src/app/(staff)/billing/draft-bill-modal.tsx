@@ -151,6 +151,7 @@ function PrintableBill({ bill }: { bill: DraftBill }) {
           <p className={styles.printRecipientName}>{recipientName}</p>
           {bill.booking.guest_phone && <p className={styles.printMetaText}>Phone: {bill.booking.guest_phone}</p>}
           <p className={styles.printMetaText}>Guest GST{bill.recipient?.gstin && `: ${bill.recipient.gstin}`}</p>
+          {bill.booking.invoice_note && <p className={styles.printMetaText}>{bill.booking.invoice_note}</p>}
           {bill.recipient?.billing_address && <p className={styles.printMetaText}>{bill.recipient.billing_address}</p>}
         </div>
         <div className={styles.printMetaRight}>

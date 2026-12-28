@@ -21,6 +21,7 @@ type DraftBooking = {
   booking_number: string;
   guest_name: string;
   guest_phone?: string | null;
+  invoice_note?: string | null;
   room_title: string;
   assigned_room_numbers?: string[] | null;
   rooms_count: number | null;
@@ -181,7 +182,7 @@ export async function getDraftBill(bookingId: string, db: Pick<PoolClient, "quer
             CASE WHEN i.booking_id IS NOT NULL THEN jsonb_build_object('number', i.invoice_number, 'issuedAt', i.issued_at) END AS invoice,
             i.snapshot
      FROM (
-       SELECT b.id, b.booking_number, b.guest_name, b.guest_phone, b.room_title, b.assigned_room_numbers, b.rooms_count, b.nights, b.check_in, b.check_out,
+       SELECT b.id, b.booking_number, b.guest_name, b.guest_phone, b.invoice_note, b.room_title, b.assigned_room_numbers, b.rooms_count, b.nights, b.check_in, b.check_out,
               b.status, b.room_price AS nightly_rate, b.total_amount, b.grand_total,
               b.payment_method, b.payment_status, d.payment_amount::text AS collected, d.arrived_at,
               LEFT(d.check_in_time::text, 5) AS check_in_time, LEFT(d.check_out_time::text, 5) AS check_out_time

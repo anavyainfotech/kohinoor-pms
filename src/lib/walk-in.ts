@@ -20,6 +20,7 @@ type WalkIn = {
   customTaxes?: number;
   arrivalTime?: string;
   guestAddress?: string;
+  invoiceNote?: string;
   preferredRoom?: string;
   payment?: { amountPaise: number; mode: "CASH" | "UPI" | "CARD"; reference: string | null };
   arrival?: { address: string; time: string };
@@ -153,6 +154,9 @@ export async function saveWalkIn(input: WalkIn) {
       return { error: "Amount received cannot exceed the booking total." };
     }
 
+    if (input.invoiceNote) {
+      await client.query(`ALTER TABLE public.bookings ADD COLUMN IF NOT EXISTS invoice_note TEXT`).catch(() => {});
+    }
     let booking: { booking_number: string; check_in: string } | undefined;
     let created = false;
     for (let attempt = 0; attempt < 5 && !booking; attempt++) {
