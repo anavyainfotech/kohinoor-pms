@@ -96,7 +96,7 @@ function InvoiceRecipient({ recipient }: { recipient: NonNullable<DraftBill["rec
 
 function PrintableBill({ bill }: { bill: DraftBill }) {
   const issuedDate = bill.invoice
-    ? invoiceDate.format(new Date(bill.invoice.issuedAt))
+    ? invoiceDate.format(new Date(bill.booking.checked_out_at || bill.invoice.issuedAt))
     : invoiceDate.format(new Date());
   const recipientName = bill.recipient?.company_name || bill.booking.guest_name;
   const hotelName = bill.settings?.legal_name || "Hotel Kohinoor, Bhabhua";
@@ -303,6 +303,7 @@ export function DraftBillModal({ bill, closeHref }: { bill: DraftBill | null; cl
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.2fr)", alignItems: "start", gap: "8px 20px", marginBottom: 12, fontSize: "0.86rem", lineHeight: 1.45 }}>
             <div>
               <p className={styles.billReference} style={{ margin: 0 }}>{bill.booking.booking_number} · {bill.booking.guest_name}</p>
+              {bill.booking.invoice_note && <p style={{ margin: 0, fontWeight: 500 }}>{bill.booking.invoice_note}</p>}
               <p style={{ margin: 0 }}>Check-in: {formatStayDateTime(bill.booking.check_in, bill.booking.check_in_time, bill.booking.arrived_at, invoiceDate)}</p>
               <p style={{ margin: 0 }}>Check-out: {formatStayDateTime(bill.booking.check_out, bill.booking.check_out_time, bill.booking.checked_out_at, invoiceDate)}</p>
               {bill.booking.status === "CANCELLED" && <p style={{ margin: 0 }}>Booking status: <span className={styles.cancelled}>Cancelled</span></p>}
