@@ -49,7 +49,7 @@ export function WalkInForm({ options, today, tomorrow, arrivalDefault, requestId
     amountReceived: "", paymentReference: "", arrivalTime: arrivalDefault,
   });
   const [paid, setPaid] = useState(false);
-  const [paymentMode, setPaymentMode] = useState("");
+  const [paymentMode, setPaymentMode] = useState("CASH");
   const [upiId, setUpiId] = useState("");
   useEffect(() => {
     if (paymentMode !== "UPI" || upiId) return;
