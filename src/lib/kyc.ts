@@ -1,5 +1,4 @@
 import { accounts } from "./accounts";
-import { encryptGuestId } from "./kyc-crypto.mjs";
 
 export type IdType = "AADHAAR" | "PAN" | "PASSPORT" | "DRIVING_LICENCE" | "VOTER_ID";
 
@@ -32,7 +31,7 @@ export async function saveGuestKyc(bookingId: string, idType: IdType, idNumber: 
      SELECT $1, $2, $3, NOW() FROM public.bookings WHERE id = $1
      ON CONFLICT (booking_id)
      DO UPDATE SET id_type = EXCLUDED.id_type, id_number = EXCLUDED.id_number, updated_at = NOW()`,
-    [bookingId, idType, encryptGuestId(idNumber, bookingId, idType)],
+    [bookingId, idType, idNumber.trim()],
   );
   if (result.rowCount !== 1) throw new Error("Booking not found.");
 }
