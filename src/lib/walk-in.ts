@@ -145,7 +145,7 @@ export async function saveWalkIn(input: WalkIn) {
       : (input.nightlyRate * input.rooms + extraGuests * 250) * chargeableDays;
     const taxes = input.customTaxes !== undefined
       ? Math.max(0, Math.round(input.customTaxes))
-      : (total > 1000 && !input.category.endsWith("-non-ac") ? Math.round(total * 0.05) : 0);
+      : (input.nightlyRate > 1000 && !input.category.endsWith("-non-ac") ? Math.round(total * 0.05) : 0);
 
     const grandTotal = total + taxes;
     const amountPaise = input.payment?.amountPaise ?? 0;
