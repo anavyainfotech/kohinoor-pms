@@ -258,7 +258,7 @@ export function WalkInForm({ options, today, tomorrow, arrivalDefault, requestId
               <input name="checkInNow" type="checkbox" checked={checkInNow} onChange={(event) => {
                 const checked = event.target.checked;
                 setCheckInNow(checked);
-                if (checked) {
+                if (checked && !values.arrivalTime) {
                   setValues((prev) => ({ ...prev, arrivalTime: arrivalDefault }));
                 }
               }} />{values.checkIn < today ? "Record past check-in" : "Check in now"}
