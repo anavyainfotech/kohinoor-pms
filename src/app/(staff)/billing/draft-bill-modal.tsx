@@ -318,7 +318,7 @@ export function DraftBillModal({ bill, closeHref }: { bill: DraftBill | null; cl
           )}
           {isOverstay && bill && (
             <div className={styles.notice} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-              <span>Checkout date ({bill.booking.check_out}) nikal gayi hai — guest abhi ruka hai?</span>
+              <span>Checkout date ({bill.booking.check_out}) has passed — is the guest still staying?</span>
               <form action={extendStayOneNight.bind(null, bill.booking.id)}>
                 <button type="submit" className="button" style={{ padding: "4px 10px", fontSize: "0.78rem" }}>
                   +1 Night Extend
