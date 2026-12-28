@@ -149,6 +149,7 @@ function PrintableBill({ bill }: { bill: DraftBill }) {
         <div>
           <p className={styles.printLabel}>INVOICE TO:</p>
           <p className={styles.printRecipientName}>{recipientName}</p>
+          {bill.booking.guest_phone && <p className={styles.printMetaText}>Phone: {bill.booking.guest_phone}</p>}
           <p className={styles.printMetaText}>Guest GST{bill.recipient?.gstin && `: ${bill.recipient.gstin}`}</p>
           {bill.recipient?.billing_address && <p className={styles.printMetaText}>{bill.recipient.billing_address}</p>}
         </div>
@@ -175,8 +176,8 @@ function PrintableBill({ bill }: { bill: DraftBill }) {
             <tr>
               <td>
                 {bill.booking.room_title || "Room stay"}
-                {bill.invoice && Boolean(bill.assignedRoomNumbers?.length) && (
-                  <> · Room No. {bill.assignedRoomNumbers?.join(", ")}</>
+                {((bill.assignedRoomNumbers?.length ? bill.assignedRoomNumbers : bill.booking.assigned_room_numbers) ?? []).length > 0 && (
+                  <> · Room No. {(bill.assignedRoomNumbers?.length ? bill.assignedRoomNumbers : bill.booking.assigned_room_numbers)!.join(", ")}</>
                 )}
               </td>
               <td className={styles.printNum}>{nights}</td>

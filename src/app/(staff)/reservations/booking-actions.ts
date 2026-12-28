@@ -98,14 +98,6 @@ export async function checkOutBookingAction(bookingId: string, checkOutTime?: st
   let invoiceNumber: string;
   try {
     await client.query("BEGIN");
-    if (checkOutTime && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(checkOutTime)) {
-      const [dPart] = checkOutTime.split("T");
-      await client.query(`UPDATE public.bookings SET check_out = $2 WHERE id = $1`, [bookingId, dPart]);
-      await client.query(
-        `UPDATE public.pms_walk_in_details SET checked_out_at = ($2 || ':00+05:30')::timestamptz WHERE booking_id = $1`,
-        [bookingId, checkOutTime],
-      ).catch(() => {});
-    }
     const { rows: [booking] } = await client.query<{
       room_id: string;
       status: string;
@@ -141,6 +133,18 @@ export async function checkOutBookingAction(bookingId: string, checkOutTime?: st
       await setRoomHousekeepingStatus(booking.room_id, roomNumber, "DIRTY", client, { afterCheckout: true });
     }
     await client.query("COMMIT");
+    if (checkOutTime && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(checkOutTime)) {
+      const [dPart] = checkOutTime.split("T");
+      await pool().query(`UPDATE public.bookings SET check_out = $2 WHERE id = $1`, [bookingId, dPart]).catch(() => {});
+      await pool().query(
+        `UPDATE public.pms_walk_in_details SET checked_out_at = ($2 || ':00+05:30')::timestamptz WHERE booking_id = $1`,
+        [bookingId, checkOutTime],
+      ).catch(() => {});
+      await pool().query(
+        `UPDATE public.pms_final_invoices SET issued_at = ($2 || ':00+05:30')::timestamptz WHERE booking_id = $1`,
+        [bookingId, checkOutTime],
+      ).catch(() => {});
+    }
   } catch (error) {
     await client.query("ROLLBACK");
     console.error("Could not check out booking", error);

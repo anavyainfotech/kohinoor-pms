@@ -17,6 +17,7 @@ type WalkIn = {
   children: number;
   nightlyRate: number;
   customTotal?: number;
+  customTaxes?: number;
   arrivalTime?: string;
   guestAddress?: string;
   preferredRoom?: string;
@@ -141,7 +142,9 @@ export async function saveWalkIn(input: WalkIn) {
     const total = input.customTotal && input.customTotal > 0
       ? Math.round(input.customTotal)
       : (input.nightlyRate * input.rooms + extraGuests * 250) * chargeableDays;
-    const taxes = total > 1000 && !input.category.endsWith("-non-ac") ? Math.round(total * 0.05) : 0;
+    const taxes = input.customTaxes !== undefined
+      ? Math.max(0, Math.round(input.customTaxes))
+      : (total > 1000 && !input.category.endsWith("-non-ac") ? Math.round(total * 0.05) : 0);
 
     const grandTotal = total + taxes;
     const amountPaise = input.payment?.amountPaise ?? 0;

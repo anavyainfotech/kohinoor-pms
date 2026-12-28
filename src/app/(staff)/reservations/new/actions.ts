@@ -40,6 +40,8 @@ export async function createWalkIn(_previous: { error?: string }, form: FormData
   const nightlyRate = Number(field(form, "nightlyRate"));
   const customTotalRaw = Number(field(form, "customTotal"));
   const customTotal = Number.isFinite(customTotalRaw) && customTotalRaw > 0 ? Math.round(customTotalRaw) : undefined;
+  const customTaxesRaw = field(form, "customTaxes");
+  const customTaxes = customTaxesRaw !== "" && Number.isFinite(Number(customTaxesRaw)) && Number(customTaxesRaw) >= 0 ? Math.round(Number(customTaxesRaw)) : undefined;
   const inventory = physicalRoomNumbers(category);
   const preferredRoom = field(form, "preferredRoom");
 
@@ -90,7 +92,7 @@ export async function createWalkIn(_previous: { error?: string }, form: FormData
   const idNumber = field(form, "idNumber");
   const booking = await saveWalkIn({
     requestId, category, guest, phone, email, checkIn, checkOut, rooms, adults, children,
-    nightlyRate, customTotal, guestAddress: field(form, "guestAddress") || undefined, preferredRoom, payment, arrival,
+    nightlyRate, customTotal, customTaxes, guestAddress: field(form, "guestAddress") || undefined, preferredRoom, payment, arrival,
   }).catch((error: unknown) => {
     console.error("Walk-in booking could not be saved", error);
     return { error: "Booking could not be saved. Please try again." } as const;

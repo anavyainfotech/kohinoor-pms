@@ -43,7 +43,7 @@ export function WalkInForm({ options, today, tomorrow, arrivalDefault, requestId
   const [idType, setIdType] = useState("AADHAAR");
   const [rate, setRate] = useState("");
   const [customTotal, setCustomTotal] = useState("");
-  const [totalEdited, setTotalEdited] = useState(false);
+  const [customTaxes, setCustomTaxes] = useState("");
   const [values, setValues] = useState({
     guest: "", phone: "", email: "", checkIn: today, checkOut: tomorrow, rooms: "1", adults: "1", children: "0",
     amountReceived: "", paymentReference: "", arrivalTime: arrivalDefault,
@@ -143,7 +143,6 @@ export function WalkInForm({ options, today, tomorrow, arrivalDefault, requestId
     };
   }
   const selected = options.find((option) => option.value === category);
-  const displayedTotal = totalEdited ? customTotal : rate;
 
   return (
     <form ref={formRef} action={action} className={styles.form}>
@@ -229,8 +228,9 @@ export function WalkInForm({ options, today, tomorrow, arrivalDefault, requestId
               setRate(configuredRate == null ? "" : String(configuredRate));
             }} />
         </div>
-        <label>Nightly room rate (₹)<input name="nightlyRate" type="number" min={1} max={100000} value={rate} onChange={(event) => { setRate(event.target.value); setTotalEdited(false); }} required /></label>
-        <label>Total room amount (₹)<input name="customTotal" type="number" min={1} max={1000000} value={displayedTotal} onChange={(event) => { setCustomTotal(event.target.value); setTotalEdited(true); }} /></label>
+        <label>Nightly room rate (₹)<input name="nightlyRate" type="number" min={1} max={100000} value={rate} onChange={(event) => setRate(event.target.value)} required /></label>
+        <label>Total room amount (₹)<input name="customTotal" type="number" min={1} max={1000000} value={customTotal} onChange={(event) => setCustomTotal(event.target.value)} placeholder="Enter amount" required /></label>
+        <label>GST amount (₹)<input name="customTaxes" type="number" min={0} max={500000} value={customTaxes} onChange={(event) => setCustomTaxes(event.target.value)} placeholder="0" /></label>
         <label>Check-in<input {...input("checkIn")} type="date" required /></label>
         <label>Arrival time (IST)<input {...input("arrivalTime")} type="datetime-local" required={checkInNow} /></label>
         <label>Check-out<input {...input("checkOut")} type="date" min={values.checkIn || today} required /></label>
