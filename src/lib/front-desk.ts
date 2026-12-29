@@ -11,6 +11,7 @@ export type DeskBooking = {
   rooms_count: number;
   assigned_room_numbers: string[] | null;
   arrived_at: string | null;
+  manual_walk_in?: boolean;
   status: "CONFIRMED" | "COMPLETED";
 };
 
@@ -41,10 +42,10 @@ export async function getFrontDesk({ inventoryDays = 7 }: { inventoryDays?: numb
       FROM hotel_day d CROSS JOIN generate_series(0, $1::integer - 1) AS offsets(value)
     ), desk_bookings AS (
       SELECT b.id, b.booking_number, b.guest_name, b.room_title, b.check_in, b.check_out,
-             b.rooms_count, b.assigned_room_numbers, b.status, a.arrived_at
+             b.rooms_count, b.assigned_room_numbers, b.status, a.arrived_at, a.manual_walk_in
       FROM public.bookings b CROSS JOIN hotel_day d
       LEFT JOIN public.pms_walk_in_details a ON a.booking_id = b.id
-      WHERE (b.status = 'CONFIRMED' AND b.check_in <= d.day AND b.check_out >= d.day)
+      WHERE (b.status = 'CONFIRMED' AND b.check_in <= d.day AND (b.check_out >= d.day OR a.arrived_at IS NOT NULL))
          OR (b.status = 'COMPLETED' AND b.check_out = d.day)
     ), inventory AS (
       SELECT d.day, r.id, r.title, s.total_rooms AS booking_limit,
@@ -60,7 +61,9 @@ export async function getFrontDesk({ inventoryDays = 7 }: { inventoryDays?: numb
                SELECT SUM(b.rooms_count) FROM public.bookings b
                WHERE b.room_id = r.id AND b.status = 'CONFIRMED'
                  AND b.check_in <= d.day
-                 AND (b.check_out > d.day OR (b.check_in = d.day AND b.check_out = d.day))
+                 AND (b.check_out > d.day OR (b.check_in = d.day AND b.check_out = d.day)
+                   OR ((b.check_out < (SELECT day FROM hotel_day) OR d.day = (SELECT day FROM hotel_day))
+                     AND EXISTS (SELECT 1 FROM public.pms_walk_in_details a WHERE a.booking_id = b.id AND a.arrived_at IS NOT NULL)))
              ), 0) AS reserved,
              COALESCE((
                SELECT SUM(h.rooms_count) FROM public.booking_holds h
@@ -103,8 +106,8 @@ export async function getFrontDesk({ inventoryDays = 7 }: { inventoryDays?: numb
     day,
     arrivals: bookings.filter((booking) => booking.status === "CONFIRMED" && booking.check_in === day && !booking.arrived_at),
     departures: bookings.filter((booking) => booking.check_out === day),
-    ongoing: bookings.filter((booking) => booking.status === "CONFIRMED" && (booking.check_out > day || booking.check_in === booking.check_out) &&
-      (booking.check_in < day || Boolean(booking.arrived_at))),
+    ongoing: bookings.filter((booking) => booking.status === "CONFIRMED" && (Boolean(booking.arrived_at) ||
+      ((booking.check_out > day || booking.check_in === booking.check_out) && (booking.check_in < day || Boolean(booking.arrived_at))))),
     availability,
     occupancy: [...occupancy.values()],
   };

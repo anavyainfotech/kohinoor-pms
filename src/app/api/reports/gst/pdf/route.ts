@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
     doc
       .fontSize(10)
       .text(
-        `Invoices: ${report.totals.count} | Subtotal: INR ${rupees(report.totals.subtotalPaise)} | Total GST: INR ${rupees(report.totals.totalGstPaise)} | Grand Total: INR ${rupees(report.totals.totalPaise)}`,
+        `Invoices: ${report.totals.count} | Subtotal: INR ${rupees(report.totals.subtotalPaise)} | CGST: INR ${rupees(report.totals.cgstPaise)} | SGST: INR ${rupees(report.totals.sgstPaise)} | Total GST: INR ${rupees(report.totals.totalGstPaise)} | Grand Total: INR ${rupees(report.totals.totalPaise)}`,
       );
     doc.moveDown(1);
 
@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
       doc
         .fontSize(9)
         .text(
-          `${inv.invoice_number} | ${inv.booking_number} | ${party} | ${type} | Sub: ${rupees(inv.subtotal_paise)} | GST: ${rupees(inv.total_gst_paise)} | Total: ${rupees(inv.total_paise)}`,
+          `${inv.invoice_number} | ${inv.issued_date} | ${inv.booking_number} | ${party} | ${type} | Sub: ${rupees(inv.subtotal_paise)} | CGST: ${rupees(inv.cgst_paise)} | SGST: ${rupees(inv.sgst_paise)} | GST: ${rupees(inv.total_gst_paise)} | Total: ${rupees(inv.total_paise)}`,
         );
     }
 

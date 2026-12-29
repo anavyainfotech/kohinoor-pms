@@ -1,9 +1,10 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { Dropdown } from "@/components/dropdown";
 import { showActionToast, useActionToast } from "@/components/action-toast";
 import type { BillingSettings, BillRecipient } from "@/lib/billing";
-import { createBillCharge, deleteBillCharge, finalizeBill, updateBillingSettings, updateBillRecipient } from "./actions";
+import { createBillCharge, deleteBillCharge, finalizeBill, updateBillingSettings, updateBillRecipient, updateActiveStayCharges, recordRefund } from "./actions";
 import styles from "./billing.module.css";
 
 const silentFeedback = {};
@@ -86,6 +87,52 @@ export function RecipientForm({ bookingId, recipient }: { bookingId: string; rec
   );
 }
 
+export function ActiveStayChargesForm({ bookingId, revision, expectedCheckout, stay, roomRate, roomTotal, gst }: {
+  bookingId: string;
+  revision: string;
+  expectedCheckout: string;
+  stay: number;
+  roomRate: number;
+  roomTotal: number;
+  gst: number;
+}) {
+  const [open, setOpen] = useState(false);
+  const [values, setValues] = useState({
+    expectedCheckout, stay: String(stay), roomRate: String(roomRate), roomTotal: String(roomTotal), gst: String(gst),
+  });
+  const [state, action, pending] = useActionState(async (previous: { error?: string; message?: string }, form: FormData) => {
+    const result = await updateActiveStayCharges(bookingId, revision, previous, form);
+    showActionToast(result);
+    if (result.message) setOpen(false);
+    return result;
+  }, {});
+  function input(name: keyof typeof values) {
+    return { name, value: values[name], onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+      const value = event.currentTarget.value;
+      setValues((current) => ({ ...current, [name]: value }));
+    } };
+  }
+  if (!open) return <button type="button" className="button" onClick={() => setOpen(true)}>Update stay &amp; charges</button>;
+  return (
+    <form action={action} className={styles.form}>
+      <fieldset className={styles.fields} disabled={pending}>
+        <legend>Update stay &amp; charges</legend>
+        <label>Expected check-out date<input {...input("expectedCheckout")} type="date" required /></label>
+        <label>Stay billed so far (days)<input {...input("stay")} type="number" min={1} max={3650} step={1} required /></label>
+        <label>Rate per room (INR)<input {...input("roomRate")} type="number" min={0} max={100000} step={1} required /></label>
+        <label>Total room charges so far (INR)<input {...input("roomTotal")} type="number" min={0} max={1000000} step={1} required /></label>
+        <label>Total GST so far (INR)<input {...input("gst")} type="number" min={0} max={500000} step="0.01" required /></label>
+        <p className={styles.fullWidth}>Enter the cumulative room charges and GST for the stay. Previous advances and payments remain recorded.</p>
+      </fieldset>
+      <Feedback state={state} toast={false} />
+      <div className={styles.formActions}>
+        <button className={"button " + styles.button} type="submit" disabled={pending} aria-busy={pending}>Save updated charges</button>
+        <button type="button" className={styles.textButton} disabled={pending} onClick={() => setOpen(false)}>Cancel</button>
+      </div>
+    </form>
+  );
+}
+
 export function ExtraChargeForm({ bookingId, firstChargeId }: { bookingId: string; firstChargeId: string }) {
   const [open, setOpen] = useState(false);
   const [chargeId, setChargeId] = useState(firstChargeId);
@@ -159,6 +206,43 @@ export function RemoveCharge({ bookingId, chargeId, description }: {
         Remove
       </button>
       <Feedback state={state} toast={false} />
+    </form>
+  );
+}
+
+export function RefundPaymentForm({ bookingId, paymentId, amount }: { bookingId: string; paymentId: string; amount: number }) {
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState("");
+  const [reference, setReference] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const [state, action, pending] = useActionState(async (previous: { error?: string; message?: string }, form: FormData) => {
+    const result = await recordRefund(bookingId, paymentId, previous, form);
+    showActionToast(result);
+    if (result.message) setOpen(false);
+    return result;
+  }, {});
+  if (!open) {
+    return <button type="button" className={styles.remove} style={{ marginLeft: 8, color: "#991b1b" }} onClick={() => setOpen(true)}>Refund</button>;
+  }
+  return (
+    <form action={action} className={styles.form} style={{ marginTop: 8, minWidth: 180 }}>
+      <fieldset className={styles.fields} disabled={pending}>
+        <legend>Record full refund</legend>
+        <p className={styles.fullWidth}>{(amount / 100).toLocaleString("en-IN", { style: "currency", currency: "INR" })}</p>
+        <div className={styles.fullWidth}>
+          <span>Refund mode</span>
+          <Dropdown name="mode" label="Refund mode" value={mode} placeholder="Select mode" disabled={pending}
+            options={[{ value: "CASH", label: "Cash" }, { value: "UPI", label: "UPI" }, { value: "CARD", label: "Card" }]}
+            onChange={(value) => { setMode(value); setReference(""); setConfirmed(false); }} />
+        </div>
+        {mode && mode !== "CASH" && <label className={styles.fullWidth}>Refund reference<input name="reference" value={reference} onChange={(event) => setReference(event.target.value)} minLength={6} maxLength={80} required /></label>}
+        <label className={styles.paymentCheck}><input type="checkbox" name="confirmed" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} required /> Refund has been paid to the guest</label>
+      </fieldset>
+      <Feedback state={state} toast={false} />
+      <div className={styles.formActions}>
+        <button className={"button " + styles.button} type="submit" disabled={pending || !mode || !confirmed}>Record refund</button>
+        <button type="button" className={styles.textButton} disabled={pending} onClick={() => setOpen(false)}>Cancel</button>
+      </div>
     </form>
   );
 }

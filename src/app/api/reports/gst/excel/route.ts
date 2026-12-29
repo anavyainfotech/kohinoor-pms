@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
     columns.map(([value]) => ({ value, type: String, fontWeight: "bold" })),
     ...report.invoices.map((invoice): Row => [
       { value: invoice.invoice_number, type: String },
-      { value: new Date(invoice.issued_at).toISOString().slice(0, 10), type: String },
+      { value: invoice.issued_date, type: String },
       { value: invoice.booking_number, type: String },
       { value: invoice.company_name || invoice.guest_name || "Guest", type: String },
       { value: invoice.gstin ?? "", type: String },

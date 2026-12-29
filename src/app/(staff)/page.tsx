@@ -187,8 +187,8 @@ export default async function FrontDesk({ searchParams }: {
 
       {showNew && (
         <LoadingDialog>
-          <BookingOverlay title="New walk-in booking" closeHref="/">
-            <WalkInContent today={hotelToday()} cancelHref="/" returnTo="desk" />
+          <BookingOverlay title="New walk-in" closeHref="/">
+            <WalkInContent cancelHref="/" />
           </BookingOverlay>
         </LoadingDialog>
       )}

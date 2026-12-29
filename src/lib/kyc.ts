@@ -1,3 +1,4 @@
+import type { PoolClient } from "pg";
 import { accounts } from "./accounts";
 
 export type IdType = "AADHAAR" | "PAN" | "PASSPORT" | "DRIVING_LICENCE" | "VOTER_ID";
@@ -24,8 +25,7 @@ export async function getGuestKyc(bookingId: string): Promise<GuestKyc | null> {
   return row ?? null;
 }
 
-export async function saveGuestKyc(bookingId: string, idType: IdType, idNumber: string) {
-  const db = accounts();
+export async function saveGuestKyc(bookingId: string, idType: IdType, idNumber: string, db: Pick<PoolClient, "query"> = accounts()) {
   const result = await db.query(
     `INSERT INTO public.pms_guest_kyc (booking_id, id_type, id_number, updated_at)
      SELECT $1, $2, $3, NOW() FROM public.bookings WHERE id = $1

@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 
-import { useRouter } from "next/navigation";
 import { useActionState, useState, useTransition } from "react";
 import { showActionToast, useActionToast } from "@/components/action-toast";
 import type { BookingDetails } from "./data";
@@ -19,7 +18,6 @@ export function BookingActionsForm({ booking, billHref, openCheckIn = false }: {
   billHref: string;
   openCheckIn?: boolean;
 }) {
-  const router = useRouter();
   const [checkingIn, setCheckingIn] = useState(openCheckIn);
   const [checkInState, checkInAction, checkInPending] = useActionState(checkInBookingAction.bind(null, booking.id), {});
   const [editing, setEditing] = useState(false);
@@ -50,8 +48,11 @@ export function BookingActionsForm({ booking, billHref, openCheckIn = false }: {
   return (
     <div className={styles.bookingActions}>
       <div className={styles.bookingActionRow}>
+        <button type="button" className="button" disabled={busy} onClick={() => { setCheckingIn(false); setEditing((value) => !value); }}>
+          {editing ? "Close Edit" : "Edit Stay / Room"}
+        </button>
         {!isCheckedIn ? (
-          <button type="button" className="button" disabled={busy} onClick={() => setCheckingIn((open) => !open)}>
+          <button type="button" className="button" disabled={busy} onClick={() => { setEditing(false); setCheckingIn((open) => !open); }}>
             {checkingIn ? "Close Check-in" : booking.assigned_room_numbers?.length ? "Check In" : "Assign Room & Check In"}
           </button>
         ) : (
@@ -59,18 +60,11 @@ export function BookingActionsForm({ booking, billHref, openCheckIn = false }: {
             Check Out
           </Link>
         )}
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            if (window.confirm("Cancel this booking?")) {
-              runAction(() => cancelBookingAction(booking.id));
-            }
-          }}
-          className={styles.cancelBooking}
-        >
-          Cancel Booking
-        </button>
+        {!isCheckedIn && (
+          <button type="button" disabled={busy} onClick={() => {
+            if (window.confirm("Cancel this booking?")) runAction(() => cancelBookingAction(booking.id));
+          }} className={styles.cancelBooking}>Cancel Booking</button>
+        )}
       </div>
       {pendingAction && <span data-pms-pending aria-hidden="true" />}
 
@@ -106,8 +100,9 @@ export function BookingActionsForm({ booking, billHref, openCheckIn = false }: {
             <p style={{ margin: 0, fontSize: "0.85rem", opacity: 0.8 }}>
               Check in <strong>{booking.guest_name}</strong> ({booking.booking_number})?
             </p>
-            <input type="hidden" name="guestAddress" value={booking.guest_address || "On file"} />
-            <input type="hidden" name="idVerified" value="on" />
+            <label>Guest address<input name="guestAddress" defaultValue={booking.guest_address ?? ""} maxLength={500} required /></label>
+            <label>Arrival time (IST)<input name="arrivalTime" type="datetime-local" defaultValue={booking.check_in + "T" + (booking.check_in_time ?? new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" }).format(new Date()))} required /></label>
+            <label><input name="idVerified" type="checkbox" required /> Guest ID verified</label>
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
               <button type="button" onClick={() => setCheckingIn(false)} disabled={busy}
                 style={{ padding: "8px 14px", borderRadius: 8, border: "1px solid #d6d3d1", background: "#fff", cursor: "pointer" }}>
@@ -129,21 +124,20 @@ export function BookingActionsForm({ booking, billHref, openCheckIn = false }: {
               <input type="date" name="checkIn" defaultValue={booking.check_in} required disabled={busy} style={{ minHeight: 34, padding: "4px 8px", border: "1px solid #d6d3d1", borderRadius: 7 }} />
             </label>
             <label style={{ display: "grid", gap: 4, fontSize: ".8rem" }}>
-              Check-out
+              {booking.manual_walk_in ? "Expected check-out" : "Check-out"}
               <input type="date" name="checkOut" defaultValue={booking.check_out} required disabled={busy} style={{ minHeight: 34, padding: "4px 8px", border: "1px solid #d6d3d1", borderRadius: 7 }} />
             </label>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
             <label style={{ display: "grid", gap: 4, fontSize: ".8rem" }}>
               Check-in time (IST)
-              <input type="time" name="checkInTime" defaultValue={booking.check_in_time ?? ""} disabled={busy} style={{ minHeight: 34, padding: "4px 8px", border: "1px solid #d6d3d1", borderRadius: 7 }} />
+              <input type="time" name="checkInTime" defaultValue={booking.check_in_time ?? ""} required={booking.manual_walk_in} disabled={busy} style={{ minHeight: 34, padding: "4px 8px", border: "1px solid #d6d3d1", borderRadius: 7 }} />
             </label>
-            <label style={{ display: "grid", gap: 4, fontSize: ".8rem" }}>
-              Check-out time (IST)
-              <input type="time" name="checkOutTime" defaultValue={booking.check_out_time ?? ""} disabled={busy} style={{ minHeight: 34, padding: "4px 8px", border: "1px solid #d6d3d1", borderRadius: 7 }} />
-            </label>
+            {booking.manual_walk_in ? <label style={{ display: "grid", gap: 4, fontSize: ".8rem" }}>Stay billed so far (days)<input type="number" name="stay" defaultValue={booking.nights} min={1} max={3650} required disabled={busy} /></label> : (
+              <label style={{ display: "grid", gap: 4, fontSize: ".8rem" }}>Check-out time (IST)<input type="time" name="checkOutTime" defaultValue={booking.check_out_time ?? ""} disabled={busy} style={{ minHeight: 34, padding: "4px 8px", border: "1px solid #d6d3d1", borderRadius: 7 }} /></label>
+            )}
           </div>
-          <small>Leave times blank to use the recorded check-in and checkout times.</small>
+          <small>{booking.manual_walk_in ? "Actual checkout time is entered when checking out. Room charges can be updated in the bill." : "Leave times blank to use the recorded check-in and checkout times."}</small>
           <label style={{ display: "grid", gap: 4, fontSize: ".8rem" }}>
             Assigned room numbers (comma-separated)
             <input
@@ -166,12 +160,16 @@ export function BookingActionsForm({ booking, billHref, openCheckIn = false }: {
   );
 }
 
-export function CheckoutButton({ bookingId, disabled = false }: { bookingId: string; disabled?: boolean }) {
+export function CheckoutButton({ bookingId, disabled = false, savedCheckout, manualCheckout = false }: { bookingId: string; disabled?: boolean; savedCheckout?: string; manualCheckout?: boolean }) {
   const [open, setOpen] = useState(false);
-  const defaultOut = new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
-  }).format(new Date()).replace(" ", "T");
-  const [checkOutTime, setCheckOutTime] = useState(defaultOut);
+  function currentHotelDateTime() {
+    return new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+    }).format(new Date()).replace(" ", "T");
+  }
+  const defaultOut = currentHotelDateTime();
+  const [latestCheckout, setLatestCheckout] = useState(defaultOut);
+  const [checkOutTime, setCheckOutTime] = useState(manualCheckout ? "" : savedCheckout || defaultOut);
   const [state, submit, pending] = useActionState(async (_prev: { error?: string }, formData: FormData) => {
     const collect = Number(formData.get("collectAmount") ?? 0);
     if (collect > 0) {
@@ -194,7 +192,7 @@ export function CheckoutButton({ bookingId, disabled = false }: { bookingId: str
   }, {});
   return (
     <>
-      <button className="button" type="button" disabled={disabled || pending} onClick={() => { setCheckOutTime(defaultOut); setOpen(true); }}>
+      <button className="button" type="button" disabled={disabled || pending} onClick={() => { const now = currentHotelDateTime(); setLatestCheckout(now); setCheckOutTime(manualCheckout ? "" : savedCheckout || now); setOpen(true); }}>
         Check Out
       </button>
       {open && (
@@ -216,12 +214,14 @@ export function CheckoutButton({ bookingId, disabled = false }: { bookingId: str
           >
             <h3 style={{ margin: 0, fontSize: "1.05rem" }}>Confirm Check-out</h3>
             <label style={{ display: "grid", gap: 6, fontSize: "0.85rem" }}>
-              Check-out time (IST)
+              Actual check-out date and time (IST)
               <input
                 type="datetime-local"
                 name="checkOutTime"
                 value={checkOutTime}
-                onChange={(e) => setCheckOutTime(e.target.value)}
+                max={latestCheckout}
+                onFocus={() => setLatestCheckout(currentHotelDateTime())}
+                onChange={(e) => { setLatestCheckout(currentHotelDateTime()); setCheckOutTime(e.target.value); }}
                 required
                 style={{ padding: "8px 10px", borderRadius: 8, border: "1px solid #d6d3d1" }}
               />

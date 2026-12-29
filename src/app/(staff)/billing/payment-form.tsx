@@ -24,7 +24,7 @@ export function BillPaymentForm({ bookingId, paymentId, maximum, suggested, veri
     showActionToast(result);
     return result;
   }, {});
-  const [amount, setAmount] = useState((suggested / 100).toFixed(2));
+  const [amount, setAmount] = useState(suggested > 0 ? (suggested / 100).toFixed(2) : "");
   const [mode, setMode] = useState(verifyUpi ? "UPI" : "CASH");
   const [reference, setReference] = useState("");
   const [verified, setVerified] = useState(false);

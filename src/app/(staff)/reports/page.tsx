@@ -98,8 +98,9 @@ export default async function ReportsPage({ searchParams }: {
 
       <div className={styles.metrics}>
         <div className={styles.metric}>
-          <small>Total collected ({report.totals.count})</small>
+          <small>Net collected ({report.totals.count} entries)</small>
           <strong>{money(report.totals.totalPaise)}</strong>
+          <small>Received {money(report.totals.receivedPaise)} | Refunds {money(report.totals.refundedPaise)}</small>
         </div>
         <div className={styles.metric}>
           <small>Cash</small>
@@ -139,7 +140,7 @@ export default async function ReportsPage({ searchParams }: {
                     <td>{timeFmt.format(new Date(p.recorded_at))}</td>
                     <td>{p.booking_number}</td>
                     <td>{p.guest_name || "Guest"}</td>
-                    <td>{p.mode}</td>
+                    <td>{p.refund_of ? "Refund - " : ""}{p.mode}</td>
                     <td>{p.reference ?? "—"}</td>
                     <td>{money(p.amount_paise)}</td>
                     <td><Link className={styles.link} href={"/billing?bill=" + p.booking_id}>Open<LinkPending /></Link></td>

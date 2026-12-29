@@ -53,8 +53,8 @@ export default async function Reservations({ searchParams }: {
       )}
       {showNew && (
         <LoadingDialog key="new">
-          <BookingOverlay title="New walk-in booking" closeHref={calendarHref}>
-            <WalkInContent today={today} cancelHref={calendarHref} />
+          <BookingOverlay title="New walk-in" closeHref={calendarHref}>
+            <WalkInContent cancelHref={calendarHref} />
           </BookingOverlay>
         </LoadingDialog>
       )}

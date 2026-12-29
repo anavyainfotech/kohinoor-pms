@@ -36,7 +36,8 @@ export async function listHousekeepingRooms(): Promise<HousekeepingRoom[]> {
        WHERE b.status = 'CONFIRMED'
          AND b.assigned_room_numbers IS NOT NULL
          AND b.check_in::date <= (NOW() AT TIME ZONE 'Asia/Kolkata')::date
-         AND b.check_out::date > (NOW() AT TIME ZONE 'Asia/Kolkata')::date`,
+         AND (b.check_out::date > (NOW() AT TIME ZONE 'Asia/Kolkata')::date
+           OR EXISTS (SELECT 1 FROM public.pms_walk_in_details a WHERE a.booking_id = b.id AND a.arrived_at IS NOT NULL))`,
     ),
   ]);
 

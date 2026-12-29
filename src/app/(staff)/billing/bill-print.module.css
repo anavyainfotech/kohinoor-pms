@@ -27,4 +27,5 @@
     color: #171717;
     background: white;
   }
+  .printRoot > article { gap: 0; zoom: var(--bill-print-scale, 1); }
 }

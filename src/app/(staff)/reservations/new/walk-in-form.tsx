@@ -1,329 +1,230 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { useActionState, useRef, useState } from "react";
 import { useActionToast } from "@/components/action-toast";
 import { Dropdown } from "@/components/dropdown";
-import { createWalkIn, loadWalkInRooms } from "./actions";
+import { validGuestId } from "@/lib/guest-id";
+import { createWalkIn } from "./actions";
 import styles from "./walk-in.module.css";
 
-const V_D = [
-  [0,1,2,3,4,5,6,7,8,9],[1,2,3,4,0,6,7,8,9,5],[2,3,4,0,1,7,8,9,5,6],[3,4,0,1,2,8,9,5,6,7],[4,0,1,2,3,9,5,6,7,8],
-  [5,9,8,7,6,0,4,3,2,1],[6,5,9,8,7,1,0,4,3,2],[7,6,5,9,8,2,1,0,4,3],[8,7,6,5,9,3,2,1,0,4],[9,8,7,6,5,4,3,2,1,0],
-];
-const V_P = [
-  [0,1,2,3,4,5,6,7,8,9],[1,5,7,6,2,8,3,0,9,4],[5,8,0,3,7,9,6,1,4,2],[8,9,1,6,0,4,3,5,2,7],
-  [9,4,5,3,1,2,6,8,7,0],[4,2,8,6,5,7,3,9,0,1],[2,7,9,3,8,0,6,4,1,5],[7,0,4,6,9,1,3,2,5,8],
-];
-function isValidAadhaar(raw: string): boolean {
-  const digits = raw.replace(/\D/g, "");
-  if (!/^[2-9]\d{11}$/.test(digits)) return false;
-  let c = 0;
-  for (let i = 0; i < digits.length; i++) {
-    c = V_D[c][V_P[i % 8][Number(digits[digits.length - 1 - i])]];
-  }
-  return c === 0;
-}
+type RoomOption = { value: string; label: string; numbers: string[] };
 
-type RoomOption = { value: string; label: string; price: number; capacity: number };
-
-export function WalkInForm({ options, today, tomorrow, arrivalDefault, requestId, cancelHref, returnTo }: {
+export function WalkInForm({ options, requestId, cancelHref }: {
   options: RoomOption[];
-  today: string;
-  tomorrow: string;
-  arrivalDefault: string;
   requestId: string;
   cancelHref: string;
-  returnTo?: "desk";
 }) {
   const [state, action, pending] = useActionState(createWalkIn, {});
   useActionToast(state);
+  const [saveMode, setSaveMode] = useState<"stay" | "invoice">("stay");
+  const [verified, setVerified] = useState(false);
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [category, setCategory] = useState("");
+  const [rooms, setRooms] = useState<string[]>([]);
   const [idType, setIdType] = useState("AADHAAR");
-  const [rate, setRate] = useState("");
-  const [customTotal, setCustomTotal] = useState("");
-  const [customTaxes, setCustomTaxes] = useState("");
+  const [paymentMode, setPaymentMode] = useState("");
+  const [error, setError] = useState("");
   const [values, setValues] = useState({
-    guest: "", phone: "", email: "", checkIn: today, checkOut: tomorrow, rooms: "1", adults: "1", children: "0",
-    amountReceived: "", paymentReference: "", arrivalTime: arrivalDefault,
+    guest: "", phone: "", email: "", guestAddress: "", invoiceNote: "", idNumber: "",
+    checkIn: "", checkInTime: "", checkOut: "", checkOutTime: "", stay: "", adults: "1", children: "0",
+    roomRate: "", roomTotal: "", gst: "", amountReceived: "", paymentReference: "", invoiceDate: "", invoiceTime: "",
   });
-  const [paid, setPaid] = useState(false);
-  const [paymentMode, setPaymentMode] = useState("CASH");
-  const [upiId, setUpiId] = useState("");
-  useEffect(() => {
-    if (paymentMode !== "UPI" || upiId) return;
-    fetch("/api/settings/upi")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { upiId?: string } | null) => { if (d?.upiId) setUpiId(d.upiId); })
-      .catch(() => {});
-  }, [paymentMode, upiId]);
-  const [checkInNow, setCheckInNow] = useState(false);
-  const [idVerified, setIdVerified] = useState(false);
-  const [idNumber, setIdNumber] = useState("");
-  const aadhaarDigits = idNumber.replace(/\D/g, "");
-  const aadhaarStatus = idType === "AADHAAR" && aadhaarDigits.length === 12
-    ? (isValidAadhaar(aadhaarDigits) ? "valid" : "invalid")
-    : null;
-  const [address, setAddress] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
-  const lastLookedUpPhone = useRef("");
-  useEffect(() => {
-    const digits = values.phone.replace(/\D/g, "");
-    if (digits.length < 10 || digits === lastLookedUpPhone.current) return;
-    lastLookedUpPhone.current = digits;
-    fetch(`/api/guests/lookup?phone=${encodeURIComponent(digits)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: { found?: boolean; guestName?: string; email?: string } | null) => {
-        if (!data?.found) return;
-        setValues((prev) => ({
-          ...prev,
-          guest: prev.guest || data.guestName || "",
-          email: prev.email || (data.email && !data.email.endsWith(".local") ? data.email : ""),
-        }));
-      })
-      .catch(() => {});
-  }, [values.phone]);
-  useEffect(() => {
-    function onKeyDown(e: KeyboardEvent) {
-      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-        e.preventDefault();
-        formRef.current?.requestSubmit();
-      } else if (e.altKey && e.key.toLowerCase() === "c") {
-        e.preventDefault();
-        setCheckInNow((v) => !v);
-      } else if (e.altKey && e.key.toLowerCase() === "p") {
-        e.preventDefault();
-        setPaid((v) => !v);
-      }
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
-  const [roomLookup, setRoomLookup] = useState<{ key: string; numbers: string[]; count: number; error?: string }>();
-  const [preferredRoom, setPreferredRoom] = useState("");
-  const [checkingRooms, startRoomCheck] = useTransition();
-  const canCheckIn = Boolean(values.checkIn) && values.checkIn <= today;
-  const cleanOnly = values.checkIn === today && checkInNow;
-  const lookupKey = [category, values.checkIn, values.checkOut, cleanOnly].join("/");
-  const currentRooms = roomLookup?.key === lookupKey ? roomLookup : undefined;
+  const selected = options.find((option) => option.value === category);
+  const paid = Number(values.amountReceived) > 0;
+  const total = values.roomTotal !== "" && values.gst !== "" ? (Math.round(Number(values.roomTotal) * 100) + Math.round(Number(values.gst) * 100)) / 100 : null;
+  const money = (value: number) => value.toLocaleString("en-IN", { style: "currency", currency: "INR" });
+  const stepLabels = ["Guest details", "Room & stay", "Payment"];
 
-  const roomNumbers = currentRooms?.numbers ?? [];
-  const selectedRoomNeedsCheck = Boolean(preferredRoom && !roomNumbers.includes(preferredRoom));
-
-  function checkRooms() {
-    startRoomCheck(async () => {
-      try {
-        const result = await loadWalkInRooms(category, values.checkIn, values.checkOut, cleanOnly);
-        setRoomLookup({ key: lookupKey, ...result });
-      } catch {
-        setRoomLookup({ key: lookupKey, numbers: [], count: 0, error: "Could not check rooms. Try again." });
-      }
-    });
-  }
   function input(name: keyof typeof values) {
     return {
-      name,
-      value: values[name],
+      name, value: values[name],
       onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
         const value = event.currentTarget.value;
-        setValues((current) => ({
-          ...current,
-          [name]: value,
-          ...(name === "checkIn" && value
-            ? {
-                arrivalTime:
-                  value === today
-                    ? arrivalDefault
-                    : `${value}T${current.arrivalTime.split("T")[1] || arrivalDefault.split("T")[1] || "12:00"}`,
-              }
-            : {}),
-        }));
+        setValues((previous) => ({ ...previous, [name]: value }));
+        setError("");
       },
     };
   }
-  const selected = options.find((option) => option.value === category);
+
+  function validateStep(current: number) {
+    const fieldset = formRef.current?.querySelectorAll("fieldset")[current - 1];
+    for (const control of fieldset?.querySelectorAll("input") ?? []) {
+      if (!control.reportValidity()) return false;
+    }
+    if (current === 1 && saveMode === "stay" && (!values.guestAddress.trim() || !validGuestId(idType, values.idNumber.trim()) || !verified)) {
+      setError("Enter the guest address, valid ID and confirm verification for an active stay.");
+      return false;
+    }
+    if (current === 1 && values.idNumber && !validGuestId(idType, values.idNumber.trim())) {
+      setError("Enter a valid guest ID number.");
+      return false;
+    }
+    if (current === 2) {
+      if (!category || !rooms.length) {
+        setError("Select the room type and room number(s).");
+        return false;
+      }
+      if (values.checkOut < values.checkIn || (saveMode === "invoice" && values.checkOut + "T" + values.checkOutTime <= values.checkIn + "T" + values.checkInTime)) {
+        setError(saveMode === "stay" ? "Expected checkout date cannot be before check-in." : "Check-out must be after check-in.");
+        return false;
+      }
+    }
+    if (current === 3) {
+      if (saveMode === "invoice" && Boolean(values.invoiceDate) !== Boolean(values.invoiceTime)) {
+        setError("Enter both invoice date and invoice time.");
+        return false;
+      }
+      if (saveMode === "invoice" && !values.invoiceDate && Date.parse(values.checkOut + "T" + values.checkOutTime + "+05:30") > Date.now()) {
+        setError("Enter the invoice date and time to issue a bill before the entered checkout.");
+        return false;
+      }
+      if (total === null) {
+        setError("Enter the total room amount and GST amount.");
+        return false;
+      }
+      if (saveMode === "invoice" && Number(values.amountReceived) > total) {
+        setError("Received amount cannot exceed the invoice total.");
+        return false;
+      }
+      if (paid && !paymentMode) {
+        setError("Select a payment mode for the amount received.");
+        return false;
+      }
+      if (paid && (paymentMode === "UPI" || paymentMode === "CARD") && !/^[A-Z0-9][A-Z0-9/-]{5,79}$/i.test(values.paymentReference.trim())) {
+        setError("Enter a valid transaction reference.");
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function goTo(next: 1 | 2 | 3) {
+    setError("");
+    if (next > step) {
+      for (let current = step; current < next; current++) {
+        if (!validateStep(current)) {
+          setStep(current as 1 | 2 | 3);
+          return;
+        }
+      }
+    }
+    setStep(next);
+  }
 
   return (
-    <form ref={formRef} action={action} className={styles.form}>
+    <form ref={formRef} action={action} className={styles.form}
+      onInvalid={(event) => {
+        const fieldset = (event.target as HTMLElement).closest("fieldset");
+        const index = Array.from(event.currentTarget.querySelectorAll("fieldset")).indexOf(fieldset!);
+        if (index >= 0 && index <= 2) setStep((index + 1) as 1 | 2 | 3);
+      }}
+      onSubmit={(event) => {
+        for (let current = 1; current <= 3; current++) {
+          if (!validateStep(current)) {
+            event.preventDefault();
+            setStep(current as 1 | 2 | 3);
+            return;
+          }
+        }
+      }}>
       <input type="hidden" name="requestId" value={requestId} />
-      {returnTo && <input type="hidden" name="returnTo" value={returnTo} />}
-      <div style={{ display: "flex", gap: 8, marginBottom: 4 }}>
-        {([
-          [1, "1. Guest"],
-          [2, "2. Stay"],
-          [3, "3. Payment"],
-        ] as const).map(([num, label]) => (
-          <button
-            key={num}
-            type="button"
-            onClick={() => setStep(num)}
-            style={{
-              flex: 1, padding: "7px 10px", borderRadius: 8, fontSize: "0.8rem", fontWeight: 600, cursor: "pointer",
-              border: "1px solid var(--pms-blue-border, #cbd5e1)",
-              background: step === num ? "var(--pms-blue, #1d4ed8)" : "var(--workspace-chrome, #f8fafc)",
-              color: step === num ? "#fff" : "inherit",
-            }}
-          >
-            {label}
+      <div className={styles.steps} style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
+        <button type="button" className={saveMode === "stay" ? styles.activeStep : ""} disabled={pending} onClick={() => { setSaveMode("stay"); setError(""); setStep(1); }}>Active stay</button>
+        <button type="button" className={saveMode === "invoice" ? styles.activeStep : ""} disabled={pending} onClick={() => { setSaveMode("invoice"); setError(""); setStep(1); }}>Manual Invoice / Invoice now</button>
+      </div>
+      <input type="hidden" name="saveMode" value={saveMode} />
+      <div className={styles.steps}>
+        {stepLabels.map((label, index) => (
+          <button key={label} type="button" disabled={pending} aria-current={step === index + 1 ? "step" : undefined}
+            className={step === index + 1 ? styles.activeStep : ""} onClick={() => goTo((index + 1) as 1 | 2 | 3)}>
+            {index + 1}. {label}
           </button>
         ))}
       </div>
+
       <fieldset disabled={pending} className={styles.fields} style={{ display: step === 1 ? undefined : "none" }}>
         <legend>Guest details</legend>
-        <label>Guest name<input {...input("guest")} autoFocus autoComplete="off" maxLength={120} required /></label>
+        <label>Guest name<input {...input("guest")} autoFocus maxLength={120} required /></label>
         <label>Phone<input {...input("phone")} type="tel" maxLength={24} required /></label>
+        <label>Email (optional)<input {...input("email")} type="email" maxLength={254} /></label>
+        <label className={styles.fullWidth}>Guest address<input {...input("guestAddress")} maxLength={500} required={saveMode === "stay"} /></label>
         <div className={styles.roomField}>
           <span>ID type</span>
-          <Dropdown
-            name="idType"
-            label="ID type"
-            value={idType}
-            options={[
-              { value: "AADHAAR", label: "Aadhaar" },
-              { value: "PASSPORT", label: "Passport" },
-              { value: "DRIVING_LICENCE", label: "Driving Licence" },
-              { value: "VOTER_ID", label: "Voter ID" },
-            ]}
-            disabled={pending}
-            onChange={setIdType}
-          />
+          <Dropdown name="idType" label="ID type" value={idType} onChange={(value) => { setIdType(value); setVerified(false); setError(""); }} disabled={pending}
+            options={[{ value: "AADHAAR", label: "Aadhaar" }, { value: "PAN", label: "PAN" }, { value: "PASSPORT", label: "Passport" }, { value: "DRIVING_LICENCE", label: "Driving Licence" }, { value: "VOTER_ID", label: "Voter ID" }]} />
         </div>
-        <label>
-          <span>
-            ID number{" "}
-            {aadhaarStatus === "valid" && <small style={{ color: "#15803d", fontWeight: 600 }}>✓ Valid Aadhaar</small>}
-            {aadhaarStatus === "invalid" && <small style={{ color: "#b91c1c", fontWeight: 600 }}>✗ Invalid Aadhaar</small>}
-          </span>
-          <input
-            name="idNumber"
-            value={idNumber}
-            onChange={(e) => {
-              const val = idType === "AADHAAR"
-                ? e.target.value.replace(/\D/g, "").slice(0, 12)
-                : e.target.value;
-              setIdNumber(val);
-              if (idType === "AADHAAR") {
-                setIdVerified(val.length === 12 && isValidAadhaar(val));
-              }
-            }}
-            autoComplete="off"
-            maxLength={40}
-            placeholder="e.g. 1234 5678 9012"
-          />
-        </label>
-        <label style={{ gridColumn: "span 3" }}>Guest address<input type="text" name="guestAddress" value={address}
-          onChange={(event) => setAddress(event.target.value)} maxLength={500} required={checkInNow} /></label>
-        <label>Email (optional)<input {...input("email")} type="email" maxLength={254} /></label>
-        <label style={{ gridColumn: "span 2" }}>Invoice note / Dept (optional)<input name="invoiceNote" autoComplete="off" maxLength={200} placeholder="e.g. Govt Dept / Reference" /></label>
+        <label>ID number{saveMode === "invoice" ? " (optional)" : ""}<input {...input("idNumber")} maxLength={40} autoComplete="off" required={saveMode === "stay"} onChange={(event) => { input("idNumber").onChange(event); setVerified(false); }} /></label>
+        {saveMode === "stay" && <label className={styles.checkbox}><input type="checkbox" name="idVerified" checked={verified} required onChange={(event) => { setVerified(event.target.checked); setError(""); }} /> Guest ID verified</label>}
+        <label>Invoice note / Dept (optional)<input {...input("invoiceNote")} maxLength={200} /></label>
       </fieldset>
+
       <fieldset disabled={pending} className={styles.fields} style={{ display: step === 2 ? undefined : "none" }}>
-        <legend>Stay</legend>
-        <div className={styles.roomField}>
+        <legend>Room &amp; stay</legend>
+        <div className={styles.roomField + " " + styles.fullWidth}>
           <span>Room type</span>
           <Dropdown name="category" label="Room type" value={category} options={options} disabled={pending}
-            placeholder="Select room type" onChange={(value) => {
-              setCategory(value);
-              setPreferredRoom("");
-              const configuredRate = options.find((option) => option.value === value)?.price;
-              setRate(configuredRate == null ? "" : String(configuredRate));
-            }} />
+            placeholder="Select room type" onChange={(value) => { setCategory(value); setRooms([]); setError(""); }} />
         </div>
-        <label>Nightly room rate (₹)<input name="nightlyRate" type="number" min={1} max={100000} value={rate} onChange={(event) => setRate(event.target.value)} required /></label>
-        <label>Total room amount (₹)<input name="customTotal" type="number" min={1} max={1000000} value={customTotal} onChange={(event) => setCustomTotal(event.target.value)} placeholder="Enter amount" /></label>
-        <label>GST amount (₹)<input name="customTaxes" type="number" min={0} max={500000} value={customTaxes} onChange={(event) => setCustomTaxes(event.target.value)} placeholder="0" /></label>
-        <label>Check-in<input {...input("checkIn")} type="date" required /></label>
-        <label>Arrival time (IST)<input {...input("arrivalTime")} type="datetime-local" required={checkInNow} /></label>
-        <label>Check-out<input {...input("checkOut")} type="date" min={values.checkIn || today} required /></label>
-        <label>Rooms<input {...input("rooms")} type="number" min={1} max={selected?.capacity ?? 1} required /></label>
-        <label>Adults<input {...input("adults")} type="number" min={1} required /></label>
-        <label>Children<input {...input("children")} type="number" min={0} required /></label>
-        <div className={styles.assignment}>
-          <div className={styles.roomField}>
-            <span>Room number (optional)</span>
-            <Dropdown name="preferredRoom" label="Room number" value={preferredRoom}
-              options={[{ value: "", label: "Auto-assign" }, ...(selectedRoomNeedsCheck ? [preferredRoom, ...roomNumbers] : roomNumbers).map((number) => ({ value: number, label: "Room " + number }))]}
-              disabled={pending || checkingRooms || (!roomNumbers.length && !preferredRoom)} onChange={setPreferredRoom} />
+        <div className={styles.fullWidth}>
+          <span className={styles.fieldLabel}>Room numbers {rooms.length > 0 && "(" + rooms.length + " selected)"}</span>
+          <div className={styles.roomChoices}>
+            {selected?.numbers.map((number) => (
+              <label key={number} className={styles.roomChoice}>
+                <input type="checkbox" name="roomNumber" value={number} checked={rooms.includes(number)}
+                  onChange={(event) => { setRooms((previous) => event.target.checked ? [...previous, number] : previous.filter((room) => room !== number)); setError(""); }} />
+                {number}
+              </label>
+            ))}
+            {!selected && <small>Select a room type first.</small>}
           </div>
-          <button type="button" className={styles.checkRooms} onClick={checkRooms}
-            disabled={!category || !values.checkIn || values.checkOut < values.checkIn || checkingRooms || pending} aria-busy={checkingRooms}>
-            Check available rooms
-          </button>
-          {selectedRoomNeedsCheck && <small role="status">Selected room will be verified when you save.</small>}
-          {currentRooms && <small role="status">{currentRooms.error ?? (currentRooms.count + " available for this stay")}</small>}
         </div>
-        {canCheckIn && (
-          <>
-            <label className={styles.checkbox + " " + styles.fullWidth}>
-              <input name="checkInNow" type="checkbox" checked={checkInNow} onChange={(event) => {
-                const checked = event.target.checked;
-                setCheckInNow(checked);
-                if (checked && !values.arrivalTime) {
-                  setValues((prev) => ({ ...prev, arrivalTime: arrivalDefault }));
-                }
-              }} />{values.checkIn < today ? "Record past check-in" : "Check in now"}
-            </label>
-            <label className={styles.checkbox}><input name="idVerified" type="checkbox" checked={idVerified}
-              onChange={(event) => setIdVerified(event.target.checked)} required={checkInNow} />Guest ID verified</label>
-          </>
-        )}
+        <div className={styles.stayFields}>
+          <label>Check-in date<input {...input("checkIn")} type="date" required /></label>
+          <label>Check-in time (IST)<input {...input("checkInTime")} type="time" required /></label>
+          <label>{saveMode === "stay" ? "Expected check-out date" : "Check-out date"}<input {...input("checkOut")} type="date" min={values.checkIn || undefined} required /></label>
+          {saveMode === "invoice" && <label>Check-out time (IST)<input {...input("checkOutTime")} type="time" required /></label>}
+        </div>
+        <label>{saveMode === "stay" ? "Stay billed so far (days)" : "Stay (days)"}<input {...input("stay")} type="number" min={1} max={3650} step={1} required /></label>
+        <label>Adults<input {...input("adults")} type="number" min={1} max={100} required /></label>
+        <label>Children<input {...input("children")} type="number" min={0} max={100} required /></label>
       </fieldset>
+
       <fieldset disabled={pending} className={styles.fields} style={{ display: step === 3 ? undefined : "none" }}>
         <legend>Payment</legend>
-        <label className={styles.checkbox + " " + styles.fullWidth}>
-          <input type="checkbox" name="paid" checked={paid} onChange={(event) => setPaid(event.target.checked)} />Payment already received
-        </label>
+        {saveMode === "invoice" && <div className={styles.stayFields}>
+          <label>Invoice date (optional)<input {...input("invoiceDate")} type="date" required={Boolean(values.invoiceTime)} /></label>
+          <label>Invoice time (IST)<input {...input("invoiceTime")} type="time" required={Boolean(values.invoiceDate)} /></label>
+          <small className={styles.fullWidth}>For a bill issued before checkout, enter the invoice date and time. Past-stay bills can use the entered checkout date and time.</small>
+        </div>}
+        <label>Rate per room (₹)<input {...input("roomRate")} type="number" min={0} max={100000} step={1} required /></label>
+        <label>{saveMode === "stay" ? "Room charges so far (₹)" : "Total room amount for stay (₹)"}<input {...input("roomTotal")} type="number" min={0} max={1000000} step={1} placeholder={saveMode === "stay" ? "Enter 0 if undecided" : undefined} required /></label>
+        <label>{saveMode === "stay" ? "GST so far (₹)" : "GST amount (₹)"}<input {...input("gst")} type="number" min={0} max={500000} step="0.01" required placeholder="Enter 0 if no GST" /></label>
+        <div className={styles.amountSummary}>
+          <span>{saveMode === "stay" ? "Current bill total" : "Invoice total"}</span><strong>{total === null ? "—" : money(total)}</strong>
+        </div>
+        <label>{saveMode === "stay" ? "Advance received (₹)" : "Amount received (₹)"}<input {...input("amountReceived")} type="number" min={0} max={saveMode === "stay" ? 1500000 : total ?? undefined} step="0.01" placeholder="Enter 0 if unpaid" required /></label>
         {paid && (
-          <>
-            <label>Amount received (INR)<input {...input("amountReceived")} type="number" min="0.01" step="0.01" required /></label>
-            <div className={styles.roomField}>
-              <span>Payment mode</span>
-              <Dropdown name="paymentMode" label="Payment mode" value={paymentMode} onChange={setPaymentMode} disabled={pending}
-                options={[{ value: "CASH", label: "Cash" }, { value: "UPI", label: "UPI" }, { value: "CARD", label: "Card" }]} />
-            </div>
-            {(paymentMode === "UPI" || paymentMode === "CARD") &&
-              <label>Transaction reference<input {...input("paymentReference")} maxLength={100} required /></label>}
-            {paymentMode === "UPI" && Number(values.amountReceived) > 0 && (
-              <div className={styles.fullWidth} style={{ display: "flex", alignItems: "center", gap: 14, padding: 10, borderRadius: 8, background: "var(--workspace-chrome, #f8fafc)", border: "1px solid var(--pms-blue-border, #e2e8f0)" }}>
-                {upiId ? (
-                  <>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(`upi://pay?pa=${upiId}&pn=Hotel%20Kohinoor&am=${Number(values.amountReceived).toFixed(2)}&cu=INR`)}`}
-                      alt="UPI QR Code"
-                      width={120}
-                      height={120}
-                      style={{ borderRadius: 6, background: "#fff", padding: 4 }}
-                    />
-                    <div style={{ fontSize: "0.82rem" }}>
-                      <strong>Scan &amp; Pay ₹{Number(values.amountReceived).toLocaleString("en-IN")}</strong>
-                      <div style={{ opacity: 0.75 }}>UPI ID: {upiId}</div>
-                    </div>
-                  </>
-                ) : (
-                  <small>UPI ID not set. Add it in <Link href="/settings">Settings → Payment Method (UPI QR)</Link>.</small>
-                )}
-              </div>
-            )}
-          </>
+          <div className={styles.roomField}>
+            <span>Payment mode</span>
+            <Dropdown name="paymentMode" label="Payment mode" value={paymentMode} disabled={pending} placeholder="Select mode"
+              options={[{ value: "CASH", label: "Cash" }, { value: "UPI", label: "UPI" }, { value: "CARD", label: "Card" }]} onChange={(value) => { setPaymentMode(value); setError(""); }} />
+          </div>
         )}
+        {paid && (paymentMode === "UPI" || paymentMode === "CARD") &&
+          <label>Transaction reference<input {...input("paymentReference")} maxLength={80} required /></label>}
+        <div className={styles.amountSummary}>
+          <span>{total !== null && Number(values.amountReceived) > total ? "Advance credit" : "Balance due"}</span><strong>{total === null || values.amountReceived === "" ? "—" : money(Math.abs(Math.round(total * 100) - Math.round(Number(values.amountReceived) * 100)) / 100)}</strong>
+        </div>
       </fieldset>
-      {state.error && <p role="alert" className={styles.error}>{state.error}</p>}
+
+      {(error || state.error) && <p role="alert" className={styles.error}>{error || state.error}</p>}
       <div className={styles.actions}>
-        {step > 1 && (
-          <button type="button" className={styles.checkRooms} onClick={() => setStep((s) => (s === 3 ? 2 : 1))}>
-            ← Back
-          </button>
-        )}
-        {step < 3 ? (
-          <button className="button" type="button" onClick={() => setStep((s) => (s === 1 ? 2 : 3))}>
-            Next →
-          </button>
-        ) : (
-          <button className="button" type="submit" disabled={pending || !category || (paid && !paymentMode)} aria-busy={pending}>
-            Save walk-in booking
-          </button>
-        )}
+        {step > 1 && <button type="button" className={styles.checkRooms} disabled={pending} onClick={() => goTo((step - 1) as 1 | 2)}>Back</button>}
+        {step < 3
+          ? <button type="button" className="button" disabled={pending} onClick={() => goTo((step + 1) as 2 | 3)}>Next</button>
+          : <button type="submit" className="button" disabled={pending} aria-busy={pending}>{pending ? "Saving..." : saveMode === "stay" ? "Save Stay & Advance" : "Save & Open Invoice"}</button>}
         <Link href={cancelHref} scroll={false} replace>Cancel</Link>
       </div>
     </form>

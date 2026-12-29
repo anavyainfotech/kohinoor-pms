@@ -7,7 +7,7 @@ import { setRoomHousekeepingStatus } from "@/lib/housekeeping";
 import { getDraftBill, issueInvoiceForLockedBooking } from "@/lib/billing";
 import { physicalRoomNumbers } from "@/lib/room-settings";
 import { availableRoomNumbers } from "@/lib/walk-in";
-import { validDay } from "./data";
+import { hotelToday, validDay } from "./data";
 
 type ActionState = { error?: string; message?: string };
 
@@ -52,6 +52,18 @@ export async function checkInBookingAction(bookingId: string, _state: ActionStat
       return { message: "Guest is already checked in." };
     }
 
+    const { rowCount: hasId } = await client.query("SELECT 1 FROM public.pms_guest_kyc WHERE booking_id = $1 AND NULLIF(TRIM(id_number), '') IS NOT NULL", [bookingId]);
+    if (!hasId) {
+      await client.query("ROLLBACK");
+      return { error: "Save the guest ID in Guest KYC before checking in." };
+    }
+    const arrivalTime = String(formData.get("arrivalTime") ?? "");
+    const arrivedAt = new Date(arrivalTime + "+05:30");
+    if (!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(arrivalTime) ||
+        arrivalTime.slice(0, 10) !== booking.check_in || !Number.isFinite(arrivedAt.getTime()) || arrivedAt.getTime() > Date.now()) {
+      await client.query("ROLLBACK");
+      return { error: "Enter an actual arrival time on the check-in date." };
+    }
     const roomCount = booking.rooms_count ?? 1;
     const assigned = [...new Set(booking.assigned_room_numbers ?? [])];
     const inventory = physicalRoomNumbers(booking.room_id);
@@ -72,10 +84,10 @@ export async function checkInBookingAction(bookingId: string, _state: ActionStat
       [bookingId, JSON.stringify(rooms)]);
     await client.query(
       `INSERT INTO public.pms_walk_in_details (booking_id, guest_address, arrived_at, id_verified)
-       VALUES ($1, $2, NOW(), true)
+       VALUES ($1, $2, $3, true)
        ON CONFLICT (booking_id) DO UPDATE SET guest_address = EXCLUDED.guest_address,
-         arrived_at = EXCLUDED.arrived_at, id_verified = true`,
-      [bookingId, address],
+         arrived_at = EXCLUDED.arrived_at, check_in_time = NULL, id_verified = true`,
+      [bookingId, address, arrivedAt.toISOString()],
     );
     await client.query("COMMIT");
   } catch (error) {
@@ -94,6 +106,16 @@ export async function checkInBookingAction(bookingId: string, _state: ActionStat
 
 export async function checkOutBookingAction(bookingId: string, checkOutTime?: string): Promise<ActionState> {
   const admin = await requireAdmin();
+  const checkout = checkOutTime ? new Date(checkOutTime + "+05:30") : new Date();
+  if (checkOutTime && (!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(checkOutTime) ||
+      !validDay(checkOutTime.slice(0, 10)) || !Number.isFinite(checkout.getTime()))) {
+    return { error: "Enter a valid checkout date and time." };
+  }
+  if (checkout.getTime() > Date.now()) {
+    const now = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" }).format(new Date());
+    return { error: "Checkout cannot be in the future. Enter the actual date and time, up to " + now + " IST." };
+  }
+  const checkoutDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(checkout);
   const client = await pool().connect();
   let invoiceNumber: string;
   try {
@@ -116,35 +138,36 @@ export async function checkOutBookingAction(bookingId: string, checkOutTime?: st
 
     const bill = await getDraftBill(bookingId, client);
     if (!bill) throw new Error("Booking bill was not found.");
+    if (bill.booking.manual_walk_in && !checkOutTime) {
+      await client.query("ROLLBACK");
+      return { error: "Enter the actual checkout date and time." };
+    }
     const balance = bill.checkoutBalance;
     if (balance > 0) {
       await client.query("ROLLBACK");
       return { error: `Balance due: ₹${(balance / 100).toFixed(2)}. Record payment before checking out.` };
     }
 
-    const invoice = await issueInvoiceForLockedBooking(client, bill, admin.email, { checkingOut: true });
+    const arrival = bill.booking.check_in_time ? new Date(bill.booking.check_in + "T" + bill.booking.check_in_time + "+05:30") : new Date(booking.arrived_at);
+    if (checkoutDay < bill.booking.check_in || checkout < arrival) {
+      await client.query("ROLLBACK");
+      return { error: "Checkout cannot be before the check-in date and time." };
+    }
+    const invoice = await issueInvoiceForLockedBooking(client, bill, admin.email, {
+      checkout: { date: checkoutDay, at: checkout.toISOString(), time: checkOutTime?.slice(11) ?? null },
+      manualWalkIn: Boolean(bill.booking.manual_walk_in),
+    });
     if ("error" in invoice) {
       await client.query("ROLLBACK");
       return { error: invoice.error };
     }
     invoiceNumber = invoice.number;
-    await client.query("UPDATE public.bookings SET status = 'COMPLETED' WHERE id = $1", [bookingId]);
-    for (const roomNumber of booking.assigned_room_numbers ?? []) {
+    await client.query("UPDATE public.bookings SET status = 'COMPLETED', check_out = $2 WHERE id = $1", [bookingId, checkoutDay]);
+    await client.query("UPDATE public.pms_walk_in_details SET check_out_time = $2::time WHERE booking_id = $1", [bookingId, checkOutTime?.slice(11) ?? null]);
+    for (const roomNumber of checkoutDay === hotelToday() ? booking.assigned_room_numbers ?? [] : []) {
       await setRoomHousekeepingStatus(booking.room_id, roomNumber, "DIRTY", client, { afterCheckout: true });
     }
     await client.query("COMMIT");
-    if (checkOutTime && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(checkOutTime)) {
-      const [dPart] = checkOutTime.split("T");
-      await pool().query(`UPDATE public.bookings SET check_out = $2 WHERE id = $1`, [bookingId, dPart]).catch(() => {});
-      await pool().query(
-        `UPDATE public.pms_walk_in_details SET checked_out_at = ($2 || ':00+05:30')::timestamptz WHERE booking_id = $1`,
-        [bookingId, checkOutTime],
-      ).catch(() => {});
-      await pool().query(
-        `UPDATE public.pms_final_invoices SET issued_at = ($2 || ':00+05:30')::timestamptz WHERE booking_id = $1`,
-        [bookingId, checkOutTime],
-      ).catch(() => {});
-    }
   } catch (error) {
     await client.query("ROLLBACK");
     console.error("Could not check out booking", error);
@@ -156,6 +179,7 @@ export async function checkOutBookingAction(bookingId: string, checkOutTime?: st
   revalidatePath("/reservations");
   revalidatePath("/billing");
   revalidatePath("/housekeeping");
+  revalidatePath("/reports");
   revalidatePath("/");
   return { message: `Checked out. Invoice ${invoiceNumber} is ready to print.` };
 }
@@ -163,12 +187,37 @@ export async function checkOutBookingAction(bookingId: string, checkOutTime?: st
 
 export async function cancelBookingAction(bookingId: string): Promise<ActionState> {
   await requireAdmin();
-  const { rowCount } = await pool().query(
-    "UPDATE public.bookings SET status = 'CANCELLED' WHERE id = $1 AND status = 'CONFIRMED'",
-    [bookingId],
-  );
-  if (!rowCount) return { error: "Only confirmed bookings can be cancelled." };
+  const client = await pool().connect();
+  try {
+    await client.query("BEGIN");
+    const { rows: [booking] } = await client.query<{ status: string }>(
+      "SELECT status FROM public.bookings WHERE id = $1 FOR UPDATE", [bookingId],
+    );
+    if (booking?.status !== "CONFIRMED") {
+      await client.query("ROLLBACK");
+      return { error: "Only confirmed bookings can be cancelled." };
+    }
+    const bill = await getDraftBill(bookingId, client);
+    if (bill?.canCheckOut || bill?.invoice) {
+      await client.query("ROLLBACK");
+      return { error: "This guest is already checked in. Complete checkout to close the stay." };
+    }
+    if (!bill || bill.received > 0) {
+      await client.query("ROLLBACK");
+      return { error: "Record the refund of the received payment before cancelling this booking." };
+    }
+    await client.query("UPDATE public.bookings SET status = 'CANCELLED' WHERE id = $1", [bookingId]);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    console.error("Could not cancel booking", error);
+    return { error: "Could not cancel booking. Please try again." };
+  } finally {
+    client.release();
+  }
   revalidatePath("/reservations");
+  revalidatePath("/billing");
+  revalidatePath("/reports");
   revalidatePath("/");
   return { message: "Booking cancelled." };
 }
@@ -192,21 +241,13 @@ export async function updateBookingStayAction(
     return { error: "Enter valid check-in and check-out dates." };
   }
   const nights = (Date.parse(checkOut) - Date.parse(checkIn)) / 86_400_000;
-  if (nights > 365) return { error: "Stay cannot exceed 365 nights." };
+  const manualStay = String(formData.get("stay") ?? "");
   const assigned = roomsRaw.split(",").map((room) => room.trim()).filter(Boolean);
 
   let client;
   try {
     client = await pool().connect();
     await client.query("BEGIN");
-    if (checkOutTime && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(checkOutTime)) {
-      const [dPart] = checkOutTime.split("T");
-      await client.query(`UPDATE public.bookings SET check_out = $2 WHERE id = $1`, [bookingId, dPart]);
-      await client.query(
-        `UPDATE public.pms_walk_in_details SET checked_out_at = ($2 || ':00+05:30')::timestamptz WHERE booking_id = $1`,
-        [bookingId, checkOutTime],
-      ).catch(() => {});
-    }
     // Match the lock order used at check-in and when creating bookings.
     const { rows: [category] } = await client.query<{ id: string; booking_limit: number | null }>(
       `SELECT r.id, s.total_rooms AS booking_limit
@@ -216,15 +257,24 @@ export async function updateBookingStayAction(
       [bookingId],
     );
     const { rows: [booking] } = await client.query<{
-      room_id: string; rooms_count: number | null; source: string | null;
+      room_id: string; rooms_count: number | null; source: string | null; nights: number;
+      check_in: string; check_out: string; assigned_room_numbers: string[] | null; manual_walk_in: boolean | null; arrived_at: Date | null;
     }>(
-      `SELECT room_id, rooms_count, source FROM public.bookings
-       WHERE id = $1 AND status = 'CONFIRMED' FOR UPDATE`,
+      `SELECT b.room_id, b.rooms_count, b.source, b.nights, b.check_in::text, b.check_out::text, b.assigned_room_numbers, d.manual_walk_in, d.arrived_at
+       FROM public.bookings b LEFT JOIN public.pms_walk_in_details d ON d.booking_id = b.id
+       WHERE b.id = $1 AND b.status = 'CONFIRMED' FOR UPDATE OF b`,
       [bookingId],
     );
     if (!booking || !category || category.id !== booking.room_id) {
       await client.query("ROLLBACK");
       return { error: "This booking is no longer available for editing." };
+    }
+    const manualActive = Boolean(booking.manual_walk_in && booking.arrived_at);
+    const billedDays = manualActive ? (manualStay ? Number(manualStay) : booking.nights) : nights;
+    const arrival = manualActive && checkInTime ? new Date(checkIn + "T" + checkInTime + "+05:30") : null;
+    if (nights > (manualActive ? 3650 : 365) || (manualActive && (!Number.isInteger(billedDays) || billedDays < 1 || billedDays > 3650 || !arrival || arrival.getTime() > Date.now()))) {
+      await client.query("ROLLBACK");
+      return { error: "Enter valid stay dates and manual stay days and arrival time." };
     }
     if (nights === 0 && booking.source !== "WALK_IN") {
       await client.query("ROLLBACK");
@@ -236,29 +286,37 @@ export async function updateBookingStayAction(
     }
     const roomCount = booking.rooms_count ?? 1;
     const inventory = physicalRoomNumbers(booking.room_id);
-    if (assigned.length > roomCount || new Set(assigned).size !== assigned.length ||
+    if ((booking.arrived_at && assigned.length !== roomCount) || assigned.length > roomCount || new Set(assigned).size !== assigned.length ||
         assigned.some((room) => !inventory.includes(room))) {
       await client.query("ROLLBACK");
       return { error: "Enter distinct room numbers from the booked room category." };
     }
-    const availability = await availableRoomNumbers(client, booking.room_id, checkIn, checkOut,
-      category.booking_limit, { excludeBookingId: bookingId, assigned });
-    if (availability.count < roomCount || assigned.some((room) => !availability.numbers.includes(room))) {
-      await client.query("ROLLBACK");
-      return { error: "The selected room assignment is unavailable for these dates." };
+    const roomsChanged = assigned.length !== (booking.assigned_room_numbers ?? []).length || assigned.some((room) => !booking.assigned_room_numbers?.includes(room));
+    if (roomsChanged || checkIn !== booking.check_in || checkOut !== booking.check_out) {
+      const availability = await availableRoomNumbers(client, booking.room_id, checkIn, checkOut,
+        category.booking_limit, { excludeBookingId: bookingId, assigned, cleanOnly: Boolean(booking.arrived_at && roomsChanged) });
+      if (availability.count < roomCount || assigned.some((room) => !availability.numbers.includes(room))) {
+        await client.query("ROLLBACK");
+        return { error: "The selected room assignment is unavailable for these dates." };
+      }
     }
     await client.query(
       `UPDATE public.bookings SET check_in = $2, check_out = $3, nights = $4, assigned_room_numbers = $5::jsonb
        WHERE id = $1`,
-      [bookingId, checkIn, checkOut, nights, JSON.stringify(assigned)],
+      [bookingId, checkIn, checkOut, billedDays, JSON.stringify(assigned)],
     );
-    await client.query(
-      `INSERT INTO public.pms_walk_in_details (booking_id, check_in_time, check_out_time)
-       VALUES ($1, $2::time, $3::time)
-       ON CONFLICT (booking_id) DO UPDATE SET check_in_time = EXCLUDED.check_in_time,
-         check_out_time = EXCLUDED.check_out_time`,
-      [bookingId, checkInTime, checkOutTime],
-    );
+    if (manualActive && arrival) {
+      await client.query("UPDATE public.pms_walk_in_details SET check_in_time = $2::time, arrived_at = $3, check_out_time = NULL WHERE booking_id = $1",
+        [bookingId, checkInTime, arrival.toISOString()]);
+    } else {
+      await client.query(
+        `INSERT INTO public.pms_walk_in_details (booking_id, check_in_time, check_out_time)
+         VALUES ($1, $2::time, $3::time)
+         ON CONFLICT (booking_id) DO UPDATE SET check_in_time = EXCLUDED.check_in_time,
+           check_out_time = EXCLUDED.check_out_time`,
+        [bookingId, checkInTime, checkOutTime],
+      );
+    }
     await client.query("COMMIT");
   } catch (error) {
     await client?.query("ROLLBACK").catch(() => undefined);

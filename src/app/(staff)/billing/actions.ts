@@ -2,8 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
-import { accounts as pool } from "@/lib/accounts";
-import { addBillCharge, finalizeInvoice, gstinPattern, recordBillPayment, removeBillCharge, saveBillingSettings, saveBillRecipient, validGstin } from "@/lib/billing";
+import { addBillCharge, finalizeInvoice, gstinPattern, recordBillPayment, refundBillPayment, removeBillCharge, saveBillingSettings, saveBillRecipient, validGstin } from "@/lib/billing";
+
+import { updateWalkInCharges } from "@/lib/walk-in";
+import { validDay } from "../reservations/data";
 
 type Result = { error?: string; message?: string };
 const bookingIdPattern = /^[a-zA-Z0-9_-]{1,160}$/;
@@ -80,8 +82,37 @@ export async function updateBillRecipient(bookingId: string, _state: Result, for
   return { message: "Billing details updated." };
 }
 
+export async function updateActiveStayCharges(bookingId: string, revision: string, _state: Result, form: FormData): Promise<Result> {
+  const admin = await requireAdmin();
+  const expectedCheckout = validDay(field(form, "expectedCheckout"));
+  const stay = Number(field(form, "stay"));
+  const roomRate = Number(field(form, "roomRate"));
+  const roomTotal = Number(field(form, "roomTotal"));
+  const gstPaise = hundredths(field(form, "gst"));
+  if (!bookingIdPattern.test(bookingId) || !/^[a-f0-9]{64}$/.test(revision) || !expectedCheckout ||
+      !Number.isInteger(stay) || stay < 1 || stay > 3650 ||
+      !field(form, "roomRate") || !Number.isInteger(roomRate) || roomRate < 0 || roomRate > 100_000 ||
+      !field(form, "roomTotal") || !Number.isInteger(roomTotal) || roomTotal < 0 || roomTotal > 1_000_000 ||
+      gstPaise === null || gstPaise > 50_000_000) {
+    return { error: "Enter the expected checkout, stay days, room rate, total room charges and GST." };
+  }
+  try {
+    const result = await updateWalkInCharges({ bookingId, revision, expectedCheckout, stay, roomRate, roomTotal, gst: gstPaise / 100, updatedBy: admin.email });
+    if ("error" in result) return { error: result.error };
+  } catch (error) {
+    console.error("Could not update active stay charges", error);
+    return { error: "Stay charges could not be updated. Please try again." };
+  }
+  revalidatePath("/billing");
+  revalidatePath("/reservations");
+  revalidatePath("/reports");
+  revalidatePath("/housekeeping");
+  revalidatePath("/");
+  return { message: "Stay and room charges updated. Previous payments are included." };
+}
+
 export async function createBillCharge(bookingId: string, _state: Result, form: FormData): Promise<Result> {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const chargeId = field(form, "chargeId");
   const description = field(form, "description");
   const amount = hundredths(field(form, "amount"));
@@ -96,7 +127,7 @@ export async function createBillCharge(bookingId: string, _state: Result, form: 
     return { error: "Enter a 4–8 digit SAC or HSN code and a valid GST rate if overriding the default." };
   }
   try {
-    if (!(await addBillCharge(bookingId, chargeId, description, amount, sac, rate))) {
+    if (!(await addBillCharge(bookingId, chargeId, description, amount, sac, rate, admin.email))) {
       return { error: "This charge could not be added to the draft. Refresh and try again." };
     }
   } catch (error) {
@@ -105,6 +136,7 @@ export async function createBillCharge(bookingId: string, _state: Result, form: 
   }
   revalidatePath("/billing");
   revalidatePath("/reservations");
+  revalidatePath("/reports");
   return { message: "Extra charge added." };
 }
 
@@ -147,6 +179,7 @@ export async function recordPayment(bookingId: string, _state: Result, form: For
     if ("error" in payment) return { error: payment.error };
     revalidatePath("/billing");
     revalidatePath("/reservations");
+    revalidatePath("/reports");
     return { message: "Payment recorded." };
   } catch (error) {
     console.error("Could not record booking payment", error);
@@ -155,53 +188,44 @@ export async function recordPayment(bookingId: string, _state: Result, form: For
 }
 
 export async function deleteBillCharge(bookingId: string, chargeId: string): Promise<Result> {
-  await requireAdmin();
+  const admin = await requireAdmin();
   if (!bookingIdPattern.test(bookingId) || !chargeIdPattern.test(chargeId)) return { error: "Invalid charge." };
   try {
-    if (!(await removeBillCharge(bookingId, chargeId))) return { error: "Charge is no longer editable." };
+    if (!(await removeBillCharge(bookingId, chargeId, admin.email))) return { error: "Charge is no longer editable." };
   } catch (error) {
     console.error("Could not remove draft charge", error);
     return { error: "The charge could not be removed. Try again." };
   }
   revalidatePath("/billing");
   revalidatePath("/reservations");
+  revalidatePath("/reports");
   return { message: "Charge removed." };
 }
 
-export async function voidBookingPayment(bookingId: string, paymentId: string): Promise<Result> {
-  await requireAdmin();
-  if (!bookingIdPattern.test(bookingId) || !chargeIdPattern.test(paymentId)) return { error: "Invalid payment." };
-  const client = await pool().connect();
+export async function recordRefund(bookingId: string, paymentId: string, _state: Result, form: FormData): Promise<Result> {
+  const admin = await requireAdmin();
+  const mode = field(form, "mode");
+  const reference = field(form, "reference").toUpperCase();
+  if (!bookingIdPattern.test(bookingId) || (paymentId !== "opening" && !chargeIdPattern.test(paymentId)) ||
+      (mode !== "CASH" && mode !== "UPI" && mode !== "CARD") || form.get("confirmed") !== "on") {
+    return { error: "Select how the refund was paid and confirm it has been made." };
+  }
+  if (mode !== "CASH" && !/^[A-Z0-9][A-Z0-9/-]{5,79}$/i.test(reference)) {
+    return { error: "Enter the refund transaction reference." };
+  }
   try {
-    await client.query("BEGIN");
-    const { rowCount } = await client.query(
-      "DELETE FROM public.pms_booking_payments WHERE id = $1 AND booking_id = $2",
-      [paymentId, bookingId],
-    );
-    if (!rowCount) {
-      await client.query("ROLLBACK");
-      return { error: "Payment not found." };
-    }
-    const { rows: [b] } = await client.query<{ grand_total: number; collected_paise: string }>(
-      `SELECT b.grand_total,
-              COALESCE((SELECT SUM(p.amount_paise) FROM public.pms_booking_payments p WHERE p.booking_id = b.id), 0)::text AS collected_paise
-       FROM public.bookings b WHERE b.id = $1 FOR UPDATE`,
-      [bookingId],
-    );
-    if (b && Number(b.collected_paise) < b.grand_total * 100) {
-      await client.query("UPDATE public.bookings SET payment_status = 'PENDING' WHERE id = $1", [bookingId]);
-    }
-    await client.query("COMMIT");
+    const result = await refundBillPayment(bookingId, paymentId, {
+      mode, reference: mode === "CASH" ? null : reference, recordedBy: admin.email,
+    });
+    if ("error" in result) return { error: result.error };
   } catch (error) {
-    await client.query("ROLLBACK");
-    console.error("Could not void payment", error);
-    return { error: "Could not refund/void payment. Try again." };
-  } finally {
-    client.release();
+    console.error("Could not record booking refund", error);
+    return { error: "Refund could not be recorded. Try again." };
   }
   revalidatePath("/billing");
   revalidatePath("/reservations");
-  return { message: "Payment refunded / voided." };
+  revalidatePath("/reports");
+  return { message: "Refund recorded. Original payment remains in the history." };
 }
 
 export async function extendStayOneNight(bookingId: string) {
@@ -217,8 +241,9 @@ export async function extendStayOneNight(bookingId: string) {
     total_amount: number;
   }>(
     `SELECT check_out::text, nights, room_id, total_amount
-     FROM public.bookings
+     FROM public.bookings b
      WHERE id = $1 AND status = 'CONFIRMED'
+       AND NOT EXISTS (SELECT 1 FROM public.pms_walk_in_details d WHERE d.booking_id = b.id AND d.manual_walk_in)
      LIMIT 1`,
     [bookingId],
   );

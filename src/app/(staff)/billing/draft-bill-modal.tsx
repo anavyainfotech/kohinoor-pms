@@ -2,14 +2,12 @@ import { formatStayDateTime } from "@/lib/stay-time";
 import { randomUUID } from "node:crypto";
 import Image from "next/image";
 import Link from "next/link";
-import { PendingSubmit } from "@/components/pending-submit";
 import type { getDraftBill } from "@/lib/billing";
 import { BookingOverlay } from "../reservations/booking-overlay";
 import { CheckoutButton } from "../reservations/booking-actions-form";
 import { extendStayOneNight } from "./actions";
-import { ExtraChargeForm, FinalizeBillForm, RecipientForm, RemoveCharge } from "./forms";
+import { ActiveStayChargesForm, ExtraChargeForm, FinalizeBillForm, RecipientForm, RemoveCharge, RefundPaymentForm } from "./forms";
 import { BillPaymentForm } from "./payment-form";
-import { voidBookingPayment } from "./actions";
 import { PrintBill } from "./print-draft-bill";
 import styles from "./billing.module.css";
 import overlayStyles from "../reservations/booking-overlay.module.css";
@@ -96,16 +94,20 @@ function InvoiceRecipient({ recipient }: { recipient: NonNullable<DraftBill["rec
 
 function PrintableBill({ bill }: { bill: DraftBill }) {
   const issuedDate = bill.invoice
-    ? invoiceDate.format(new Date(bill.booking.checked_out_at || bill.invoice.issuedAt))
+    ? invoiceDate.format(new Date(bill.booking.manual_walk_in ? bill.invoice.issuedAt : bill.booking.checked_out_at || bill.invoice.issuedAt))
     : invoiceDate.format(new Date());
   const recipientName = bill.recipient?.company_name || bill.booking.guest_name;
   const hotelName = bill.settings?.legal_name || "Hotel Kohinoor, Bhabhua";
-  const roomUnitPrice = bill.booking.nightly_rate > 0 ? bill.booking.nightly_rate * 100 : bill.roomAmount;
-  const nights = roomUnitPrice > 0 ? Math.max(1, Math.round(bill.roomAmount / roomUnitPrice)) : 1;
+  const roomUnitPrice = bill.booking.manual_walk_in || bill.booking.nightly_rate > 0 ? bill.booking.nightly_rate * 100 : bill.roomAmount;
+  const quantity = bill.booking.manual_walk_in ? bill.booking.nights
+    : roomUnitPrice > 0 ? Math.max(1, Math.round(bill.roomAmount / roomUnitPrice)) : 1;
+  const agreedAmount = bill.booking.manual_walk_in && roomUnitPrice * quantity * (bill.booking.rooms_count ?? 1) !== bill.roomAmount;
   const received = money(bill.received);
   const paymentSummary = bill.balance !== null && bill.balance > 0
     ? `Received ${received} · Balance due ${money(bill.balance)}`
-    : `${bill.paymentStatus === "PAID" ? "Paid" : "Pending"} · ${received} received`;
+    : bill.balance !== null && bill.balance < 0
+      ? `Received ${received} - Credit balance ${money(-bill.balance)}`
+      : `${bill.paymentStatus === "PAID" ? "Paid" : "Pending"} · ${received} received`;
 
   return (
     <article className={styles.printBill} aria-label={bill.invoice ? "Printable invoice" : "Printable draft bill"}>
@@ -152,14 +154,14 @@ function PrintableBill({ bill }: { bill: DraftBill }) {
           {bill.booking.guest_phone && <p className={styles.printMetaText}>Phone: {bill.booking.guest_phone}</p>}
           <p className={styles.printMetaText}>Guest GST{bill.recipient?.gstin && `: ${bill.recipient.gstin}`}</p>
           {bill.booking.invoice_note && <p className={styles.printMetaText}>{bill.booking.invoice_note}</p>}
-          {bill.recipient?.billing_address && <p className={styles.printMetaText}>{bill.recipient.billing_address}</p>}
+          {(bill.recipient?.billing_address || bill.booking.guest_address) && <p className={styles.printMetaText}>{bill.recipient?.billing_address || bill.booking.guest_address}</p>}
         </div>
         <div className={styles.printMetaRight}>
           <p className={styles.printLabel}>INVOICE DATE:</p>
           <p className={styles.printMetaText}>{issuedDate}</p>
           <p className={styles.printMetaText}>Booking #{bill.booking.booking_number}</p>
           <p className={styles.printMetaText}>Check-in: {formatStayDateTime(bill.booking.check_in, bill.booking.check_in_time, bill.booking.arrived_at, invoiceDate)}</p>
-          <p className={styles.printMetaText}>Check-out: {formatStayDateTime(bill.booking.check_out, bill.booking.check_out_time, bill.booking.checked_out_at, invoiceDate)}</p>
+          <p className={styles.printMetaText}>{bill.booking.manual_walk_in && !bill.invoice ? "Expected check-out" : "Check-out"}: {formatStayDateTime(bill.booking.check_out, bill.booking.check_out_time, bill.booking.checked_out_at, invoiceDate)}</p>
         </div>
       </section>
 
@@ -168,7 +170,7 @@ function PrintableBill({ bill }: { bill: DraftBill }) {
           <thead>
             <tr>
               <th scope="col">ITEM</th>
-              <th scope="col" className={styles.printNum}>QTY</th>
+              <th scope="col" className={styles.printNum}>{bill.booking.manual_walk_in ? "STAY" : "QTY"}</th>
               <th scope="col" className={styles.printNum}>UNIT PRICE</th>
               <th scope="col" className={styles.printNum}>TOTAL</th>
             </tr>
@@ -181,9 +183,9 @@ function PrintableBill({ bill }: { bill: DraftBill }) {
                   <> · Room No. {(bill.assignedRoomNumbers?.length ? bill.assignedRoomNumbers : bill.booking.assigned_room_numbers)!.join(", ")}</>
                 )}
               </td>
-              <td className={styles.printNum}>{nights}</td>
+              <td className={styles.printNum}>{quantity}{bill.booking.manual_walk_in ? (quantity === 1 ? " day" : " days") : ""}</td>
               <td className={styles.printNum}>{money(roomUnitPrice)}</td>
-              <td className={styles.printNum}>{money(bill.roomAmount)}</td>
+              <td className={styles.printNum}>{money(bill.roomAmount)}{agreedAmount && <small style={{ display: "block" }}>Agreed stay total</small>}</td>
             </tr>
             {bill.charges.map((charge) => (
               <tr key={charge.id}>
@@ -210,6 +212,10 @@ function PrintableBill({ bill }: { bill: DraftBill }) {
               <span>SGST</span>
               <span>{money(bill.tax?.sgst ?? null)}</span>
             </div>
+            {bill.booking.manual_walk_in && <div className={styles.printTotalRow}>
+              <span>Total GST</span>
+              <span>{money(bill.tax?.total ?? null)}</span>
+            </div>}
             <div className={`${styles.printTotalRow} ${styles.printGrandTotal}`}>
               <span>Total</span>
               <span>{money(bill.total)}</span>
@@ -223,6 +229,7 @@ function PrintableBill({ bill }: { bill: DraftBill }) {
           <div>
             <p className={styles.printFooterTitle}>Payment Information</p>
             <p className={styles.printMetaText}>{paymentSummary}</p>
+            {bill.booking.manual_walk_in && bill.payments.length > 0 && <p className={styles.printMetaText}>{[...new Set(bill.payments.filter((payment) => payment.mode && !payment.refundOf).map((payment) => payment.mode))].join(", ")}</p>}
             <p className={styles.printMetaText}>Place of supply: Bihar (10)</p>
             <p className={styles.printGuestSignature}>Guest Signature</p>
           </div>
@@ -240,6 +247,7 @@ function PrintableBill({ bill }: { bill: DraftBill }) {
 
 function BillPaymentHistory({ bill }: { bill: DraftBill }) {
   if (!bill.openingAmount && !bill.payments.length) return null;
+  const refunded = new Set(bill.payments.flatMap((payment) => payment.refundOf ? [payment.refundOf] : []));
   return (
     <section className={styles.billSection} aria-labelledby="bill-history">
       <h3 id="bill-history">Payment history</h3>
@@ -247,22 +255,16 @@ function BillPaymentHistory({ bill }: { bill: DraftBill }) {
         <table className={styles.table}>
           <thead><tr><th scope="col">Payment</th><th scope="col">Reference</th><th scope="col">Amount</th></tr></thead>
           <tbody>
-            {bill.openingAmount > 0 && <tr><td>Previously recorded</td><td>—</td><td>{money(bill.openingAmount)}</td></tr>}
+            {bill.openingAmount > 0 && <tr><td>Previously recorded</td><td>—</td><td>{money(bill.openingAmount)} <RefundPaymentForm bookingId={bill.booking.id} paymentId="opening" amount={bill.openingAmount} /></td></tr>}
             {bill.payments.map((payment) => (
               <tr key={payment.id}>
-                <td>{payment.opening ? "Previously recorded" : payment.mode === "UPI" ? "UPI" : payment.mode === "CARD" ? "Card" : "Cash"}
+                <td>{payment.refundOf ? "Refund - " : ""}{payment.opening ? "Previously recorded" : payment.mode === "UPI" ? "UPI" : payment.mode === "CARD" ? "Card" : "Cash"}
                   {payment.recordedAt && <small>{paymentDate.format(new Date(payment.recordedAt))}</small>}
                 </td>
                 <td>{payment.reference ?? "—"}</td>
                 <td>
                   {money(payment.amount)}
-                  {!payment.opening && (
-                    <form action={async () => { "use server"; await voidBookingPayment(bill.booking.id, payment.id); }} style={{ display: "inline", marginLeft: 8 }}>
-                      <PendingSubmit style={{ background: "none", border: "none", padding: 0, font: "inherit", fontSize: ".75rem", color: "#991b1b", textDecoration: "underline", cursor: "pointer" }}>
-                        Refund
-                      </PendingSubmit>
-                    </form>
-                  )}
+                  {!payment.refundOf && (refunded.has(payment.id) ? <small>Refunded</small> : <RefundPaymentForm bookingId={bill.booking.id} paymentId={payment.id} amount={payment.amount} />)}
                 </td>
               </tr>
             ))}
@@ -277,6 +279,7 @@ export function DraftBillModal({ bill, closeHref }: { bill: DraftBill | null; cl
   const canIssuePastInvoice = bill?.editable && bill.booking.status === "COMPLETED";
   const todayIst = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
   const isOverstay = Boolean(bill && bill.booking.status === "CONFIRMED" && bill.booking.check_out < todayIst);
+  const manualActiveStay = Boolean(bill?.editable && bill.canCheckOut && bill.booking.manual_walk_in);
   return (
     <BookingOverlay title={bill?.invoice ? "TAX INVOICE " + bill.invoice.number : "Draft bill"} closeHref={closeHref}
       className={overlayStyles.workflowModal}
@@ -291,9 +294,10 @@ export function DraftBillModal({ bill, closeHref }: { bill: DraftBill | null; cl
           )}
           {bill.canCheckOut && (
             <div className={styles.billCheckout}>
+              {manualActiveStay && <p>Review the final stay days and room charges before checkout.</p>}
               {bill.checkoutBalance > 0 && <p>Collect {money(bill.checkoutBalance)} before checkout.</p>}
               {bill.finalizeError && <p className={styles.notice}>{bill.finalizeError}</p>}
-              <CheckoutButton bookingId={bill.booking.id} disabled={bill.checkoutBalance > 0 || Boolean(bill.finalizeError)} />
+              <CheckoutButton bookingId={bill.booking.id} manualCheckout={Boolean(bill.booking.manual_walk_in)} savedCheckout={bill.booking.check_out_time ? bill.booking.check_out + "T" + bill.booking.check_out_time : undefined} disabled={bill.checkoutBalance > 0 || Boolean(bill.finalizeError)} />
             </div>
           )}
         </div>
@@ -305,7 +309,7 @@ export function DraftBillModal({ bill, closeHref }: { bill: DraftBill | null; cl
               <p className={styles.billReference} style={{ margin: 0 }}>{bill.booking.booking_number} · {bill.booking.guest_name}</p>
               {bill.booking.invoice_note && <p style={{ margin: 0, fontWeight: 500 }}>{bill.booking.invoice_note}</p>}
               <p style={{ margin: 0 }}>Check-in: {formatStayDateTime(bill.booking.check_in, bill.booking.check_in_time, bill.booking.arrived_at, invoiceDate)}</p>
-              <p style={{ margin: 0 }}>Check-out: {formatStayDateTime(bill.booking.check_out, bill.booking.check_out_time, bill.booking.checked_out_at, invoiceDate)}</p>
+              <p style={{ margin: 0 }}>{bill.booking.manual_walk_in && !bill.invoice ? "Expected check-out" : "Check-out"}: {formatStayDateTime(bill.booking.check_out, bill.booking.check_out_time, bill.booking.checked_out_at, invoiceDate)}</p>
               {bill.booking.status === "CANCELLED" && <p style={{ margin: 0 }}>Booking status: <span className={styles.cancelled}>Cancelled</span></p>}
             </div>
             {bill.invoice && bill.settings && (
@@ -319,7 +323,7 @@ export function DraftBillModal({ bill, closeHref }: { bill: DraftBill | null; cl
           {!bill.settings && (
             <p className={styles.notice}>GST pending. Add approved rates in <Link className={styles.link} href="/settings#billing-settings">Billing Settings</Link>.</p>
           )}
-          {isOverstay && bill && (
+          {isOverstay && bill && !bill.booking.manual_walk_in && (
             <div className={styles.notice} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
               <span>Checkout date ({bill.booking.check_out}) has passed — is the guest still staying?</span>
               <form action={extendStayOneNight.bind(null, bill.booking.id)}>
@@ -329,15 +333,19 @@ export function DraftBillModal({ bill, closeHref }: { bill: DraftBill | null; cl
               </form>
             </div>
           )}
+          {isOverstay && manualActiveStay && <p className={styles.notice}>Expected checkout date has passed. Update the stay and charges if the guest is still staying.</p>}
           {!bill.editable && !bill.invoice && <p className={styles.notice}>This booking is closed for draft changes.</p>}
           <div className={styles.billColumns}>
             <section className={`${styles.billSection} ${styles.billSummary}`} aria-labelledby="bill-summary">
               <h3 id="bill-summary">Bill summary</h3>
+              {manualActiveStay && <ActiveStayChargesForm key={bill.revision} bookingId={bill.booking.id} revision={bill.revision}
+                expectedCheckout={bill.booking.check_out} stay={bill.booking.nights} roomRate={bill.booking.nightly_rate}
+                roomTotal={bill.roomAmount / 100} gst={(bill.roomTax?.total ?? 0) / 100} />}
               <BillTotals bill={bill} />
-              <p>Booking payment status: {bill.paymentStatus === "PAID" ? "Paid" : "Pending"}</p>
+              <p>{manualActiveStay ? "Current charges payment status" : "Booking payment status"}: {bill.paymentStatus === "PAID" ? "Paid" : "Pending"}</p>
               {bill.paymentLimit > 0 && (
-                <BillPaymentForm key={bill.received} bookingId={bill.booking.id} paymentId={randomUUID()}
-                  maximum={bill.paymentLimit} suggested={bill.verifyUpi ? bill.settlementTarget - bill.received : bill.paymentLimit}
+                <BillPaymentForm key={bill.revision} bookingId={bill.booking.id} paymentId={randomUUID()}
+                  maximum={bill.paymentLimit} suggested={manualActiveStay ? Math.max(0, bill.balance ?? 0) : bill.verifyUpi ? bill.settlementTarget - bill.received : bill.paymentLimit}
                   verifyUpi={bill.verifyUpi} />
               )}
             </section>

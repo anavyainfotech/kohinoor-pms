@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { saveGuestKyc, type IdType } from "@/lib/kyc";
 
+import { validGuestId } from "@/lib/guest-id";
+
 const allowed = new Set<IdType>(["AADHAAR", "PAN", "PASSPORT", "DRIVING_LICENCE", "VOTER_ID"]);
 
 export async function updateGuestKycAction(
@@ -17,7 +19,7 @@ export async function updateGuestKycAction(
 
   if (!allowed.has(idType)) return { error: "Select a valid ID type." };
   if (idNumber.length < 4 || idNumber.length > 40) return { error: "Enter a valid ID number (4–40 characters)." };
-  if (idType === "AADHAAR" && !/^\d{12}$/.test(idNumber.replace(/\s+/g, ""))) return { error: "Enter a valid 12-digit Aadhaar number." };
+  if (idType === "AADHAAR" && !validGuestId(idType, idNumber)) return { error: "Enter a valid 12-digit Aadhaar number." };
   if (idType === "PAN" && !/^[A-Z]{5}\d{4}[A-Z]$/.test(idNumber.toUpperCase())) return { error: "Enter a valid PAN (e.g. ABCDE1234F)." };
 
   try {

@@ -15,6 +15,7 @@ export type Reservation = {
   room_title: string;
   check_in: string;
   check_out: string;
+  occupancy_end?: string;
   rooms_count: number;
   assigned_room_numbers: string[] | null;
   status: string;
@@ -55,11 +56,16 @@ export async function getReservationCalendar(start: string) {
     bookings: Reservation[];
     blocks: CalendarBlock[];
   }>(`
-    WITH stays AS (
-      SELECT ${bookingColumns}
-      FROM public.bookings
+    WITH stay_dates AS (
+      SELECT ${bookingColumns}, CASE WHEN status = 'CONFIRMED' AND EXISTS (SELECT 1 FROM public.pms_walk_in_details d WHERE d.booking_id = b.id AND d.arrived_at IS NOT NULL)
+          AND check_out::date < (NOW() AT TIME ZONE 'Asia/Kolkata')::date THEN $2::text
+        WHEN status = 'CONFIRMED' AND EXISTS (SELECT 1 FROM public.pms_walk_in_details d WHERE d.booking_id = b.id AND d.arrived_at IS NOT NULL)
+          AND check_out::date = (NOW() AT TIME ZONE 'Asia/Kolkata')::date THEN to_char((NOW() AT TIME ZONE 'Asia/Kolkata')::date + 1, 'YYYY-MM-DD')
+        ELSE check_out END AS occupancy_end
+      FROM public.bookings b
       WHERE status IN ('CONFIRMED', 'COMPLETED') AND check_in < $2
-        AND (check_out > $1 OR (check_in = check_out AND check_out = $1))
+    ), stays AS (
+      SELECT * FROM stay_dates WHERE occupancy_end > $1 OR (check_in = occupancy_end AND occupancy_end = $1)
     ), restrictions AS (
       SELECT id, room_id, NULL::text AS room_number, start_date, end_date
       FROM public.blocked_dates WHERE start_date < $2 AND end_date > $1
@@ -107,6 +113,8 @@ export type BookingDetails = Reservation & {
   check_in_time: string | null;
   check_out_time: string | null;
   checked_out_at: string | null;
+  invoice_issued_at: string | null;
+  manual_walk_in: boolean;
 };
 
 export async function getBookingDetails(id: string) {
@@ -114,18 +122,20 @@ export async function getBookingDetails(id: string) {
     `SELECT ${bookingColumns}, guest_phone, guest_email, nights, adults, children,
             room_price, total_amount, taxes, grand_total, payment_method, payment_status,
             special_request, created_at,
-            COALESCE((SELECT SUM(p.amount_paise) / 100 FROM public.pms_booking_payments p WHERE p.booking_id = b.id),
+            COALESCE((SELECT SUM(CASE WHEN p.refund_of IS NULL THEN p.amount_paise ELSE -p.amount_paise END) / 100 FROM public.pms_booking_payments p WHERE p.booking_id = b.id),
               d.payment_amount, CASE WHEN b.payment_status = 'PAID' THEN b.grand_total END)::text AS payment_amount,
             COALESCE(payment.mode, d.payment_mode, CASE WHEN b.payment_status = 'PAID' AND b.payment_method = 'UPI' THEN 'UPI' END) AS payment_mode,
             CASE WHEN payment.mode IS NOT NULL THEN payment.reference ELSE d.payment_reference END AS payment_reference,
             d.guest_address, d.id_verified, d.arrived_at,
             LEFT(d.check_in_time::text, 5) AS check_in_time, LEFT(d.check_out_time::text, 5) AS check_out_time,
-            i.snapshot->'booking'->>'checked_out_at' AS checked_out_at
+            i.snapshot->'booking'->>'checked_out_at' AS checked_out_at, i.issued_at::text AS invoice_issued_at,
+            (COALESCE(d.manual_walk_in, false) OR COALESCE((i.snapshot->'booking'->>'manual_walk_in')::boolean, false)) AS manual_walk_in
      FROM public.bookings b LEFT JOIN public.pms_walk_in_details d ON d.booking_id = b.id
      LEFT JOIN public.pms_final_invoices i ON i.booking_id = b.id
      LEFT JOIN LATERAL (
        SELECT p.mode, p.reference FROM public.pms_booking_payments p
-       WHERE p.booking_id = b.id AND NOT p.opening_balance ORDER BY p.recorded_at DESC, p.id DESC LIMIT 1
+       WHERE p.booking_id = b.id AND NOT p.opening_balance AND p.refund_of IS NULL
+         AND NOT EXISTS (SELECT 1 FROM public.pms_booking_payments refund WHERE refund.refund_of = p.id) ORDER BY p.recorded_at DESC, p.id DESC LIMIT 1
      ) payment ON true
      WHERE b.id = $1`,
     [id],

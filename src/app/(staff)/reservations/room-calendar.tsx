@@ -4,7 +4,7 @@ import { shiftDay, WEEK_LENGTH, type getReservationCalendar } from "./data";
 import styles from "./reservations.module.css";
 
 type CalendarData = Awaited<ReturnType<typeof getReservationCalendar>>;
-type Entry = { key: string; label: string; code?: string; start: string; end: string };
+type Entry = { key: string; label: string; code?: string; start: string; end: string; expectedCheckout?: string };
 type Row = { key: string; name: string; category: string; entries: Entry[] };
 
 const dayLabel = new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
@@ -23,7 +23,7 @@ function CalendarRow({ row, days, start }: { row: Row; days: string[]; start: st
           const freeLane = lanes.findIndex((occupiedUntil) => occupiedUntil <= first);
           const lane = freeLane < 0 ? lanes.length : freeLane;
           lanes[lane] = last;
-          const detail = [entry.label, entry.code, entry.start + " to " + entry.end].filter(Boolean).join(" · ");
+          const detail = [entry.label, entry.code, entry.expectedCheckout ? "Checked in - expected checkout " + entry.expectedCheckout : entry.start + " to " + entry.end].filter(Boolean).join(" · ");
           const placement = { gridColumn: (first + 1) + " / " + (last + 1), gridRow: lane + 1 };
           return entry.code ? (
             <Link key={entry.key} href={"/reservations?start=" + start + "&booking=" + encodeURIComponent(entry.key)}
@@ -51,7 +51,7 @@ export function RoomCalendar({ data, start, today }: { data: CalendarData; start
   for (const booking of data.bookings) {
     const name = booking.guest_name || "Guest";
     const guest = booking.source === "WALK_IN" ? name + " (Walk-in)" : name;
-    const entry = { key: booking.id, label: guest, code: booking.booking_number, start: booking.check_in, end: booking.check_out };
+    const entry = { key: booking.id, label: guest, code: booking.booking_number, start: booking.check_in, end: booking.occupancy_end ?? booking.check_out, expectedCheckout: booking.occupancy_end && booking.occupancy_end !== booking.check_out ? booking.check_out : undefined };
     const assigned = new Set((booking.assigned_room_numbers ?? []).map(String));
     let allocated = 0;
     for (const number of assigned) {

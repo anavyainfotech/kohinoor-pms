@@ -1,29 +1,36 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
+import { saveGuestKyc, type IdType } from "./kyc";
+import { lockUpiReference } from "./payment-reference";
 import { accounts } from "./accounts";
+import { getDraftBill, issueInvoiceForLockedBooking } from "./billing";
 import { autoCleanDueSql } from "./housekeeping";
 import { physicalRoomNumbers } from "./room-settings";
 
 type WalkIn = {
   requestId: string;
+  activeStay?: boolean;
   category: string;
   guest: string;
   phone: string;
   email: string;
+  guestAddress: string;
+  invoiceNote: string;
   checkIn: string;
   checkOut: string;
-  rooms: number;
+  checkInTime: string;
+  checkOutTime: string | null;
+  assignedRooms: string[];
+  stay: number;
   adults: number;
   children: number;
-  nightlyRate: number;
-  customTotal?: number;
-  customTaxes?: number;
-  arrivalTime?: string;
-  guestAddress?: string;
-  invoiceNote?: string;
-  preferredRoom?: string;
+  roomRate: number;
+  roomTotal: number;
+  gst: number;
+  issuedBy: string;
+  invoiceAt?: string;
+  kyc?: { type: IdType; number: string };
   payment?: { amountPaise: number; mode: "CASH" | "UPI" | "CARD"; reference: string | null };
-  arrival?: { address: string; time: string };
 };
 
 export async function availableRoomNumbers(
@@ -58,9 +65,13 @@ export async function availableRoomNumbers(
      ), 0)::int AS holds,
      COALESCE((
        SELECT jsonb_agg(jsonb_build_object('rooms_count', rooms_count, 'assigned_room_numbers', assigned_room_numbers))
-       FROM public.bookings WHERE room_id = $1 AND check_in < $3
+       FROM public.bookings b WHERE room_id = $1 AND check_in < $3
          AND (status = 'CONFIRMED' OR (status = 'COMPLETED' AND $2::text::date < (NOW() AT TIME ZONE 'Asia/Kolkata')::date))
-         AND (check_out > $2 OR (check_in = check_out AND check_out = $2))
+         AND (check_out > $2 OR (check_in = check_out AND check_out = $2)
+           OR (status = 'CONFIRMED' AND $3::text::date > (NOW() AT TIME ZONE 'Asia/Kolkata')::date
+             AND (b.check_out::date < (NOW() AT TIME ZONE 'Asia/Kolkata')::date
+               OR (b.check_out::date = (NOW() AT TIME ZONE 'Asia/Kolkata')::date AND $2::text::date <= (NOW() AT TIME ZONE 'Asia/Kolkata')::date))
+             AND EXISTS (SELECT 1 FROM public.pms_walk_in_details a WHERE a.booking_id = b.id AND a.arrived_at IS NOT NULL)))
          AND ($4::text IS NULL OR id <> $4)
      ), '[]') AS bookings`,
     [category, checkIn, inventoryEnd, options.excludeBookingId ?? null, options.cleanOnly ?? false],
@@ -70,7 +81,7 @@ export async function availableRoomNumbers(
   let unassigned = availability.holds;
   let reserved = availability.holds;
   for (const booking of availability.bookings) {
-    const assigned = new Set(booking.assigned_room_numbers.filter((room) => inventory.includes(room)));
+    const assigned = new Set((booking.assigned_room_numbers ?? []).filter((room) => inventory.includes(room)));
     assigned.forEach((room) => taken.add(room));
     const count = booking.rooms_count ?? 0;
     unassigned += Math.max(0, count - assigned.size);
@@ -86,120 +97,213 @@ export async function availableRoomNumbers(
   return { numbers: count > 0 ? available : [], count };
 }
 
-export async function findWalkInRooms(category: string, checkIn: string, checkOut: string, cleanOnly = false) {
-  const db = accounts();
-  const { rows: [room] } = await db.query<{ booking_limit: number | null }>(
-    `SELECT s.total_rooms AS booking_limit FROM public.rooms r
-     LEFT JOIN public.admin_room_settings s ON s.room_id = r.id
-     WHERE r.id = $1 AND COALESCE(s.is_listed, TRUE)`,
-    [category],
-  );
-  return room ? availableRoomNumbers(db, category, checkIn, checkOut, room.booking_limit, { cleanOnly }) : { numbers: [], count: 0 };
-}
-
 export async function saveWalkIn(input: WalkIn) {
   const id = "walkin_" + input.requestId;
-  const inventory = physicalRoomNumbers(input.category);
+  const arrivalAt = new Date(input.checkIn + "T" + input.checkInTime + ":00+05:30").toISOString();
+  const checkoutAt = !input.activeStay && input.checkOutTime
+    ? new Date(input.checkOut + "T" + input.checkOutTime + ":00+05:30").toISOString()
+    : null;
+  if (!input.activeStay && !checkoutAt) return { error: "Enter the checkout time." };
+  const invoiceAt = input.activeStay ? null : input.invoiceAt ?? checkoutAt;
+  if (!input.activeStay && (!invoiceAt || !Number.isFinite(Date.parse(invoiceAt)) || Date.parse(invoiceAt) > Date.now())) {
+    return { error: "Enter an invoice date and time up to the current time." };
+  }
   const client = await accounts().connect();
   try {
     await client.query("BEGIN");
-    // The website and PMS both lock the same category before checking inventory.
-    const { rows: [category] } = await client.query<{ title: string; image: string; limit: number | null; listed: boolean }>(
-      `SELECT r.title, r.image, s.total_rooms AS limit, COALESCE(s.is_listed, TRUE) AS listed
-       FROM public.rooms r LEFT JOIN public.admin_room_settings s ON s.room_id = r.id
-       WHERE r.id = $1 FOR UPDATE OF r`,
+    const { rows: [category] } = await client.query<{ title: string; image: string; booking_limit: number | null; listed: boolean }>(
+      `SELECT r.title, r.image, s.total_rooms AS booking_limit, COALESCE(s.is_listed, true) AS listed
+       FROM public.rooms r LEFT JOIN public.admin_room_settings s ON s.room_id = r.id WHERE r.id = $1 FOR UPDATE OF r`,
       [input.category],
     );
-    const existing = await client.query<{ booking_number: string; check_in: string }>(
-      "SELECT booking_number, check_in FROM public.bookings WHERE id = $1 AND source = 'WALK_IN'", [id],
+    const { rows: [existing] } = await client.query<{ booking_number: string; invoice_number: string | null }>(
+      `SELECT b.booking_number, i.invoice_number FROM public.bookings b
+       LEFT JOIN public.pms_final_invoices i ON i.booking_id = b.id
+       WHERE b.id = $1 AND b.source = 'WALK_IN'`,
+      [id],
     );
-    if (existing.rows[0]) {
+    if (existing) {
       await client.query("COMMIT");
-      return { reference: existing.rows[0].booking_number, checkIn: existing.rows[0].check_in };
+      return { reference: existing.booking_number, invoice: existing.invoice_number };
     }
-    if (!category?.listed || !inventory.length) {
+    if (!category || !input.assignedRooms.length ||
+        new Set(input.assignedRooms).size !== input.assignedRooms.length ||
+        input.assignedRooms.some((room) => !physicalRoomNumbers(input.category).includes(room))) {
       await client.query("ROLLBACK");
-      return { error: "This room category is unavailable." };
+      return { error: "Select valid room numbers from the chosen room type." };
     }
 
-    const { numbers: available, count } = await availableRoomNumbers(client, input.category, input.checkIn, input.checkOut, category.limit,
-      { cleanOnly: Boolean(input.arrival) });
-    if (input.preferredRoom && !available.includes(input.preferredRoom)) {
-      await client.query("ROLLBACK");
-      return { error: "The selected room is no longer available. Check room availability again or choose Auto-assign." };
-    }
-    if (count < input.rooms) {
-      await client.query("ROLLBACK");
-      return { error: "Not enough rooms are available for this stay. Try another room type or date, or check Housekeeping for clean rooms." };
-    }
-    const assigned = input.preferredRoom
-      ? [input.preferredRoom, ...available.filter((room) => room !== input.preferredRoom)].slice(0, input.rooms)
-      : available.slice(0, input.rooms);
-
-    const nights = Math.max(1, (Date.parse(input.checkOut) - Date.parse(input.checkIn)) / 86_400_000);
-    const includedGuestsPerRoom = input.category === "room-single-bed-non-ac" ? 1 : 2;
-    const extraGuests = Math.max(0, input.adults - input.rooms * includedGuestsPerRoom);
-    const chargeableDays = Math.max(1, nights);
-    const total = input.customTotal && input.customTotal > 0
-      ? Math.round(input.customTotal)
-      : (input.nightlyRate * input.rooms + extraGuests * 250) * chargeableDays;
-    const taxes = input.customTaxes !== undefined
-      ? Math.max(0, Math.round(input.customTaxes))
-      : (input.nightlyRate > 1000 && !input.category.endsWith("-non-ac") ? Math.round(total * 0.05) : 0);
-
-    const grandTotal = total + taxes;
-    const amountPaise = input.payment?.amountPaise ?? 0;
-    if (amountPaise > grandTotal * 100) {
-      await client.query("ROLLBACK");
-      return { error: "Amount received cannot exceed the booking total." };
+    if (input.activeStay) {
+      if (!input.guestAddress || !input.kyc) {
+        await client.query("ROLLBACK");
+        return { error: "Guest address and verified ID are required for check-in." };
+      }
+      const available = category.listed ? await availableRoomNumbers(client, input.category, input.checkIn, input.checkOut, category.booking_limit, { cleanOnly: true, assigned: input.assignedRooms }) : { count: 0, numbers: [] };
+      if (available.count < input.assignedRooms.length || input.assignedRooms.some((room) => !available.numbers.includes(room))) {
+        await client.query("ROLLBACK");
+        return { error: "The selected rooms are unavailable or not clean for this stay." };
+      }
     }
 
-    if (input.invoiceNote) {
-      await client.query(`ALTER TABLE public.bookings ADD COLUMN IF NOT EXISTS invoice_note TEXT`).catch(() => {});
+    const grandTotalPaise = input.roomTotal * 100 + Math.round(input.gst * 100);
+    const grandTotal = grandTotalPaise / 100;
+    const received = input.payment?.amountPaise ?? 0;
+    if (received > (input.activeStay ? 150_000_000 : grandTotalPaise)) {
+      await client.query("ROLLBACK");
+      return { error: "Amount received cannot exceed the invoice total." };
     }
-    let booking: { booking_number: string; check_in: string } | undefined;
-    let created = false;
+    if (input.payment?.mode === "UPI" && await lockUpiReference(client, input.payment.reference!)) {
+      await client.query("ROLLBACK");
+      return { error: "That UPI reference is already recorded." };
+    }
+
+    let booking: { booking_number: string } | undefined;
     for (let attempt = 0; attempt < 5 && !booking; attempt++) {
       const reference = "KH-WI-" + randomBytes(4).toString("hex").toUpperCase();
-      const inserted = await client.query<{ booking_number: string; check_in: string }>(
+      const result = await client.query<{ booking_number: string }>(
         `INSERT INTO public.bookings (
-          id, booking_number, user_id, user_email, room_id, room_title, room_image,
-          check_in, check_out, nights, rooms_count, adults, children, room_price,
-          total_amount, taxes, grand_total, status, payment_method, payment_status,
-          guest_name, guest_phone, guest_email, created_at, source, assigned_room_numbers
-        ) VALUES (
-          $1, $2, NULL, $3, $4, $5, $6,
-          $7, $8, $9, $10, $11, $12, $13,
-          $14, $15, $16, 'CONFIRMED', 'AT_HOTEL', $17,
-          $18, $19, $3, NOW(), 'WALK_IN', $20
-        ) ON CONFLICT DO NOTHING RETURNING booking_number, check_in`,
-        [id, reference, input.email, input.category, category.title, category.image, input.checkIn, input.checkOut,
-          nights, input.rooms, input.adults, input.children, input.nightlyRate, total, taxes, grandTotal,
-          amountPaise === grandTotal * 100 ? "PAID" : "PENDING", input.guest, input.phone, JSON.stringify(assigned)],
+           id, booking_number, user_id, user_email, room_id, room_title, room_image,
+           check_in, check_out, nights, rooms_count, adults, children, room_price,
+           total_amount, taxes, grand_total, status, payment_method, payment_status,
+           guest_name, guest_phone, guest_email, created_at, source, assigned_room_numbers, invoice_note
+         ) VALUES (
+           $1, $2, NULL, $3, $4, $5, $6,
+           $7, $8, $9, $10, $11, $12, $13,
+           $14, $15, $16, $22, 'AT_HOTEL', $17,
+           $18, $19, $3, NOW(), 'WALK_IN', $20, $21
+         ) ON CONFLICT DO NOTHING RETURNING booking_number`,
+        [id, reference, input.email, input.category, category.title, category.image,
+          input.checkIn, input.checkOut, input.stay, input.assignedRooms.length, input.adults, input.children,
+          input.roomRate, input.roomTotal, input.gst, grandTotal,
+          received >= grandTotalPaise ? "PAID" : "PENDING", input.guest, input.phone,
+          JSON.stringify(input.assignedRooms), input.invoiceNote || null, input.activeStay ? "CONFIRMED" : "COMPLETED"],
       );
-      booking = inserted.rows[0];
-      created = Boolean(booking);
+      booking = result.rows[0];
       if (!booking) {
-        const retry = await client.query<{ booking_number: string; check_in: string }>(
-          "SELECT booking_number, check_in FROM public.bookings WHERE id = $1 AND source = 'WALK_IN'", [id],
+        const { rows: [retry] } = await client.query<{ booking_number: string; invoice_number: string | null }>(
+          `SELECT b.booking_number, i.invoice_number FROM public.bookings b
+           LEFT JOIN public.pms_final_invoices i ON i.booking_id = b.id
+           WHERE b.id = $1 AND b.source = 'WALK_IN'`, [id],
         );
-        booking = retry.rows[0];
+        if (retry) {
+          await client.query("COMMIT");
+          return { reference: retry.booking_number, invoice: retry.invoice_number };
+        }
       }
     }
     if (!booking) throw new Error("Walk-in booking reference could not be allocated.");
 
-    if (created && (input.payment || input.arrival)) {
+    await client.query(
+      `INSERT INTO public.pms_walk_in_details (booking_id, guest_address, check_in_time, check_out_time, manual_walk_in, arrived_at, id_verified)
+       VALUES ($1, $2, $3::time, $4::time, true, $5, $6)`,
+      [id, input.guestAddress || null, input.checkInTime, input.activeStay ? null : input.checkOutTime, input.activeStay ? arrivalAt : null, Boolean(input.activeStay)],
+    );
+    if (input.kyc) await saveGuestKyc(id, input.kyc.type, input.kyc.number, client);
+    if (input.payment) {
       await client.query(
-        `INSERT INTO public.pms_walk_in_details
-          (booking_id, payment_amount, payment_mode, payment_reference, guest_address, id_verified, arrived_at)
+        `INSERT INTO public.pms_booking_payments (id, booking_id, amount_paise, mode, reference, recorded_by, recorded_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [id, input.payment ? (amountPaise / 100).toFixed(2) : null, input.payment?.mode ?? null,
-          input.payment?.reference ?? null, input.arrival?.address ?? null, Boolean(input.arrival), input.arrival?.time ?? null],
+        [randomUUID(), id, received, input.payment.mode, input.payment.reference, input.issuedBy, input.activeStay ? arrivalAt : invoiceAt],
       );
     }
 
+    if (input.activeStay) {
+      await client.query("COMMIT");
+      return { reference: booking.booking_number, invoice: null };
+    }
+
+    if (!checkoutAt) throw new Error("Checkout time missing for completed walk-in.");
+    const bill = await getDraftBill(id, client);
+    if (!bill) throw new Error("Walk-in bill was not found.");
+    const invoice = await issueInvoiceForLockedBooking(client, bill, input.issuedBy, {
+      checkout: { date: input.checkOut, time: input.checkOutTime, at: checkoutAt },
+      manualWalkIn: true,
+      invoiceAt: invoiceAt ?? undefined,
+    });
+    if ("error" in invoice) {
+      await client.query("ROLLBACK");
+      return { error: invoice.error };
+    }
     await client.query("COMMIT");
-    return { reference: booking.booking_number, checkIn: booking.check_in };
+    return { reference: booking.booking_number, invoice: invoice.number };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function updateWalkInCharges(input: {
+  bookingId: string;
+  revision: string;
+  expectedCheckout: string;
+  stay: number;
+  roomRate: number;
+  roomTotal: number;
+  gst: number;
+  updatedBy: string;
+}) {
+  const client = await accounts().connect();
+  try {
+    await client.query("BEGIN");
+    const { rows: [category] } = await client.query<{ id: string; booking_limit: number | null }>(
+      `SELECT r.id, s.total_rooms AS booking_limit
+       FROM public.bookings b JOIN public.rooms r ON r.id = b.room_id
+       LEFT JOIN public.admin_room_settings s ON s.room_id = r.id WHERE b.id = $1 FOR UPDATE OF r`,
+      [input.bookingId],
+    );
+    const { rows: [locked] } = await client.query<{ status: string; room_id: string }>(
+      "SELECT status, room_id FROM public.bookings WHERE id = $1 FOR UPDATE",
+      [input.bookingId],
+    );
+    const bill = locked && await getDraftBill(input.bookingId, client);
+    if (!category || !locked || category.id !== locked.room_id || !bill || !bill.editable ||
+        locked.status !== "CONFIRMED" || !bill.booking.manual_walk_in || !bill.canCheckOut) {
+      await client.query("ROLLBACK");
+      return { error: "Only an active walk-in stay can be updated." };
+    }
+    if (bill.revision !== input.revision) {
+      await client.query("ROLLBACK");
+      return { error: "The bill changed. Reopen it and review the latest charges and payments." };
+    }
+    if (input.expectedCheckout < bill.booking.check_in) {
+      await client.query("ROLLBACK");
+      return { error: "Expected checkout cannot be before check-in." };
+    }
+
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+    const extensionStart = bill.booking.check_out > today ? bill.booking.check_out : today;
+    if (input.expectedCheckout > extensionStart) {
+      const assigned = bill.assignedRoomNumbers ?? [];
+      const availability = await availableRoomNumbers(client, category.id, extensionStart, input.expectedCheckout, category.booking_limit,
+        { excludeBookingId: input.bookingId, assigned });
+      if (availability.count < (bill.booking.rooms_count ?? 1) || assigned.some((room) => !availability.numbers.includes(room))) {
+        await client.query("ROLLBACK");
+        return { error: "The room is unavailable for the extended dates. Review its next reservation before extending." };
+      }
+    }
+
+    const grandTotalPaise = input.roomTotal * 100 + Math.round(input.gst * 100);
+    const runningTotal = bill.charges.every((charge) => charge.tax)
+      ? grandTotalPaise + bill.charges.reduce((sum, charge) => sum + charge.amount + (charge.tax?.total ?? 0), 0)
+      : null;
+    if (bill.openingAmount > 0) {
+      await client.query(
+        `INSERT INTO public.pms_booking_payments (id, booking_id, amount_paise, opening_balance, recorded_by)
+         VALUES ($1, $2, $3, true, $4)`,
+        [randomUUID(), input.bookingId, bill.openingAmount, input.updatedBy],
+      );
+    }
+    const paid = runningTotal !== null && bill.received >= runningTotal;
+    await client.query(
+      `UPDATE public.bookings SET check_out = $2, nights = $3, room_price = $4,
+         total_amount = $5, taxes = $6, grand_total = $7, payment_status = $8 WHERE id = $1`,
+      [input.bookingId, input.expectedCheckout, input.stay, input.roomRate, input.roomTotal, input.gst,
+        grandTotalPaise / 100, paid ? "PAID" : "PENDING"],
+    );
+    await client.query("COMMIT");
+    return { saved: true };
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;

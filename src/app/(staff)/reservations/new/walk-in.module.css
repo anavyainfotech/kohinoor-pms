@@ -48,3 +48,14 @@
 }
 .optionalSummary { cursor: pointer; font-size: .8rem; color: #44403c; }
 .optionalFields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 10px; padding-top: 10px; }
+
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.steps button { min-height: 36px; border: 1px solid var(--pms-blue-border, #cbd5e1); border-radius: 8px; font-size: .8rem; font-weight: 600; color: inherit; background: var(--workspace-chrome, #f8fafc); }
+.steps .activeStep { background: var(--pms-blue, #1d4ed8); color: white; }
+.fieldLabel { display: block; font-size: .8rem; margin-bottom: 6px; }
+.roomChoices { display: flex; flex-wrap: wrap; gap: 8px; }
+.fields .roomChoice { display: flex; align-items: center; gap: 6px; border: 1px solid #d6d3d1; border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+.roomChoice:has(input:checked) { border-color: var(--pms-blue, #1d4ed8); background: #eff6ff; }
+.stayFields { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.amountSummary { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: var(--workspace-chrome, #f8fafc); border: 1px solid var(--pms-blue-border, #e2e8f0); border-radius: 8px; font-size: .85rem; }
+.amountSummary strong { font-size: 1rem; }
